@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { TablesWorkspace } from "@/components/admin/tables-workspace";
 import { demoRestaurant } from "@/lib/data/demo-data";
 import { operationsStore } from "@/lib/data/operations-store";
+import { isLiveSupabaseDbEnabled, supabaseLive } from "@/lib/data/supabase-live";
 import { tableStore } from "@/lib/data/table-store";
 import { guardAdminPage } from "@/lib/staff-guard";
 import {
@@ -36,9 +37,16 @@ export default function AdminTablesPage() {
 
 async function TablesData() {
   await connection();
-  return guardAdminPage("tables:read", "Tables", "/admin/tables", () => {
+  return guardAdminPage("tables:read", "Tables", "/admin/tables", async () => {
     const tables = tableStore.listAdminTables(demoRestaurant.slug);
-    const orders = operationsStore.listOrders();
+    let orders = operationsStore.listOrders();
+    if (isLiveSupabaseDbEnabled()) {
+      try {
+        orders = await supabaseLive.listOrders();
+      } catch (err) {
+        console.error("[admin/tables] supabase load failed", err);
+      }
+    }
     return (
       <TablesWorkspace
         initialTables={tables}

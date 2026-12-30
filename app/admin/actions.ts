@@ -5,6 +5,8 @@ import type { ActionOutcome } from "@/lib/admin/handlers";
 import type { AdminOrder, AdminOrderStatus, KotStatus, KotTicket, RecordPaymentInput } from "@/lib/admin/types";
 import { demoRestaurant } from "@/lib/data/demo-data";
 import { operationsStore } from "@/lib/data/operations-store";
+import { isLiveSupabaseDbEnabled, supabaseLive } from "@/lib/data/supabase-live";
+import { tableStore } from "@/lib/data/table-store";
 import { requireStaffAccess } from "@/lib/staff-auth";
 import type { OrderIssue, OrderIssueStatus } from "@/lib/types";
 import type { Permission } from "@/services/rbac";
@@ -36,7 +38,11 @@ export async function updateOrderStatusAction(
   const auth = await authorize("orders:write");
   if (!("actor" in auth)) return auth;
   try {
-    operationsStore.updateOrderStatus(orderId, status, auth.actor, snapshot);
+    if (isLiveSupabaseDbEnabled()) {
+      await supabaseLive.updateOrderStatus(orderId, status, auth.actor);
+    } else {
+      operationsStore.updateOrderStatus(orderId, status, auth.actor, snapshot);
+    }
     revalidateAll(orderId);
     return { ok: true };
   } catch (err) {
@@ -48,7 +54,11 @@ export async function cancelOrderAction(orderId: string, reason: string): Promis
   const auth = await authorize("orders:cancel");
   if (!("actor" in auth)) return auth;
   try {
-    operationsStore.cancelOrder(orderId, reason, auth.actor);
+    if (isLiveSupabaseDbEnabled()) {
+      await supabaseLive.updateOrderStatus(orderId, "cancelled", auth.actor, reason);
+    } else {
+      operationsStore.cancelOrder(orderId, reason, auth.actor);
+    }
     revalidateAll(orderId);
     return { ok: true };
   } catch (err) {
@@ -64,8 +74,12 @@ export async function updateTicketStatusAction(
   const auth = await authorize("kitchen:write");
   if (!("actor" in auth)) return auth;
   try {
-    operationsStore.updateTicketStatus(ticketId, status, snapshot);
-    const orderId = ticketId.startsWith("kot_") ? ticketId.slice(4) : undefined;
+    const orderId = ticketId.startsWith("kot_") ? ticketId.slice(4) : ticketId;
+    if (isLiveSupabaseDbEnabled()) {
+      await supabaseLive.updateOrderStatus(orderId, status, auth.actor);
+    } else {
+      operationsStore.updateTicketStatus(ticketId, status, snapshot);
+    }
     revalidateAll(orderId);
     return { ok: true };
   } catch (err) {
@@ -77,7 +91,9 @@ export async function setTicketItemReadyAction(ticketId: string, itemId: string,
   const auth = await authorize("kitchen:write");
   if (!("actor" in auth)) return auth;
   try {
-    operationsStore.setTicketItemReady(ticketId, itemId, ready);
+    if (!isLiveSupabaseDbEnabled()) {
+      operationsStore.setTicketItemReady(ticketId, itemId, ready);
+    }
     revalidatePath("/admin/kitchen");
     return { ok: true };
   } catch (err) {
@@ -89,7 +105,13 @@ export async function recordPaymentAction(input: RecordPaymentInput): Promise<Ac
   const auth = await authorize("payments:record");
   if (!("actor" in auth)) return auth;
   try {
-    operationsStore.recordPayment(input);
+    if (isLiveSupabaseDbEnabled()) {
+      const table = tableStore.listAdminTables(demoRestaurant.slug).find((t) => t.id === input.tableId);
+      if (!table) return { ok: false, message: "Table not found." };
+      await supabaseLive.recordPayment(input, table.label);
+    } else {
+      operationsStore.recordPayment(input);
+    }
     for (const orderId of input.orderIds) revalidateAll(orderId);
     if (input.orderIds.length === 0) revalidateAll();
     return { ok: true };
@@ -107,14 +129,24 @@ export async function updateOrderIssueAction(
   const auth = await authorize("orders:write");
   if (!("actor" in auth)) return auth;
   try {
-    const updated = operationsStore.updateOrderIssue({
-      issueId,
-      status,
-      resolutionNote,
-      by: auth.actor,
-      snapshot,
-    });
-    revalidateAll(updated.orderId);
+    if (isLiveSupabaseDbEnabled()) {
+      const updated = await supabaseLive.updateIssue({
+        issueId,
+        status,
+        resolutionNote,
+        by: auth.actor,
+      });
+      revalidateAll(updated.orderId);
+    } else {
+      const updated = operationsStore.updateOrderIssue({
+        issueId,
+        status,
+        resolutionNote,
+        by: auth.actor,
+        snapshot,
+      });
+      revalidateAll(updated.orderId);
+    }
     return { ok: true };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Could not update issue." };

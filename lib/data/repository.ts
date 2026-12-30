@@ -5,6 +5,7 @@ import type { Dish, Menu, Order, OrderStatus, Restaurant, TableSession } from ".
 import { demoMenu, demoRestaurant } from "./demo-data";
 import { operationsStore } from "./operations-store";
 import { readOrderFromCookie } from "./signed-demo-state";
+import { isLiveSupabaseDbEnabled, supabaseLive } from "./supabase-live";
 import { tableStore } from "./table-store";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -48,6 +49,14 @@ const demoRepository: CustomerRepository = {
     return slug === demoRestaurant.slug ? demoMenu : null;
   },
   async getOrder(slug, orderId) {
+    if (isLiveSupabaseDbEnabled()) {
+      try {
+        const live = await supabaseLive.getCustomerOrder(slug, orderId);
+        if (live) return live;
+      } catch (err) {
+        console.error("[supabaseLive.getCustomerOrder]", err);
+      }
+    }
     return operationsStore.getCustomerOrder(slug, orderId) ?? (await readOrderFromCookie(slug, orderId));
   },
   async createOrder(order, tableToken) {

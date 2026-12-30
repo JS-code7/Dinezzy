@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { OrderingUnavailableError, repository } from "@/lib/data/repository";
+import { OrderingUnavailableError, isDemoData, repository } from "@/lib/data/repository";
 import { operationsStore } from "@/lib/data/operations-store";
 import { saveOrderToCookie } from "@/lib/data/signed-demo-state";
+import { isLiveSupabaseDbEnabled, supabaseLive } from "@/lib/data/supabase-live";
 import { computeTotals, selectionLabels, unitPriceFor, validateSelection } from "@/lib/pricing";
 import type { OrderLine, PaymentMethod, PlaceOrderInput, PlaceOrderResult } from "@/lib/types";
 
@@ -94,23 +95,33 @@ export async function placeOrder(raw: unknown): Promise<PlaceOrderResult> {
   const { taxLines, total } = computeTotals(subtotal, restaurant.taxes);
 
   try {
-    const orderId = await repository.createOrder(
-      {
-        restaurantSlug: restaurant.slug,
-        tableLabel: session.tableLabel,
-        customerName,
-        lines,
-        subtotal,
-        taxes: taxLines,
-        total,
-        paymentMethod,
-        paymentStatus: paymentMethod === "upi" ? "pending-verification" : "unpaid",
-        status: "received",
-        estimatedPrepMinutes: undefined,
-      },
-      session.token,
-    );
-    // Persist signed copy in HttpOnly cookie so confirmation & tracking never 404 across Vercel lambdas
+    const orderPayload = {
+      restaurantSlug: restaurant.slug,
+      tableLabel: session.tableLabel,
+      customerName,
+      lines,
+      subtotal,
+      taxes: taxLines,
+      total,
+      paymentMethod,
+      paymentStatus: (paymentMethod === "upi" ? "pending-verification" : "unpaid") as "pending-verification" | "unpaid",
+      status: "received" as const,
+      estimatedPrepMinutes: undefined,
+    };
+
+    if (isDemoData && isLiveSupabaseDbEnabled()) {
+      const saved = await supabaseLive.createOrder(orderPayload, session);
+      await saveOrderToCookie(saved);
+      revalidatePath("/admin");
+      revalidatePath("/admin/orders");
+      revalidatePath("/admin/kitchen");
+      revalidatePath("/admin/billing");
+      revalidatePath("/admin/tables");
+      revalidatePath("/admin/reports");
+      return { ok: true, orderId: saved.id, order: saved };
+    }
+
+    const orderId = await repository.createOrder(orderPayload, session.token);
     const saved = operationsStore.getCustomerOrder(restaurant.slug, orderId);
     if (saved?.isSample) await saveOrderToCookie(saved);
     revalidatePath("/admin");

@@ -8,7 +8,7 @@ export async function guardAdminPage(
   permission: Permission,
   areaLabel: string,
   nextPath: string,
-  renderAllowed: () => ReactNode,
+  renderAllowed: () => ReactNode | Promise<ReactNode>,
 ): Promise<ReactNode> {
   const staff = await getCurrentStaff();
   if (!staff) {
@@ -23,5 +23,5 @@ export async function guardAdminPage(
       />
     );
   }
-  return renderAllowed();
+  return await renderAllowed();
 }
