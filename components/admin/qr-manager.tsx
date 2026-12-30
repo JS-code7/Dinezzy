@@ -5,6 +5,7 @@ import { Download, Printer, QrCode, RefreshCw, ShieldOff } from "lucide-react";
 import { useState } from "react";
 import type { QrActions } from "@/lib/admin/handlers";
 import type { AdminTable, QrStatus, StatusTone } from "@/lib/admin/types";
+import { safeUuid } from "@/lib/utils";
 import { Button } from "./button";
 import { Modal } from "./modal";
 import { QrPreview, qrUrl, useOrigin } from "./qr-preview";
@@ -25,7 +26,7 @@ const QR_STATUS: Record<QrStatus, { label: string; tone: StatusTone }> = {
 
 type Dialog = { kind: "print" | "regenerate" | "revoke"; table: AdminTable } | null;
 
-const newToken = (label: string) => `${label.toLowerCase().replace(/[^a-z0-9]/g, "")}-${crypto.randomUUID().slice(0, 8)}`;
+const newToken = (label: string) => `${label.toLowerCase().replace(/[^a-z0-9]/g, "")}-${safeUuid().slice(0, 8)}`;
 
 export function QrManager({ initialTables, restaurant, actions = {} }: QrManagerProps) {
   const { notify } = useToast();

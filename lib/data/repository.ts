@@ -35,6 +35,9 @@ export class OrderingUnavailableError extends Error {
   }
 }
 
+const globalOrders = globalThis as unknown as { __mynuDemoOrders?: Map<string, Order> };
+const demoOrders = (globalOrders.__mynuDemoOrders ??= new Map<string, Order>());
+
 const demoRepository: CustomerRepository = {
   async getTableSession(token) {
     return tableStore.resolve(token)?.session ?? null;
@@ -46,10 +49,30 @@ const demoRepository: CustomerRepository = {
     return slug === demoRestaurant.slug ? demoMenu : null;
   },
   async getOrder(slug, orderId) {
+    const stored = demoOrders.get(orderId);
+    if (stored && stored.restaurantSlug === slug) return stored;
     return slug === sampleOrder.restaurantSlug && orderId === sampleOrder.id ? sampleOrder : null;
   },
-  async createOrder() {
-    throw new OrderingUnavailableError();
+  async createOrder(order, tableToken) {
+    const session = tableStore.resolve(tableToken)?.session;
+    if (!session) {
+      throw new Error("Invalid table session.");
+    }
+    const id = `ord_${crypto.randomBytes(6).toString("hex")}`;
+    const num = `DNZ-${String(1001 + demoOrders.size)}`;
+    const now = new Date().toISOString();
+    const record: Order = {
+      ...order,
+      id,
+      orderNumber: num,
+      tableLabel: session.tableLabel,
+      createdAt: now,
+      history: [{ status: "received", at: now }],
+      estimatedPrepMinutes: 18,
+      isSample: true,
+    };
+    demoOrders.set(id, record);
+    return id;
   },
 };
 

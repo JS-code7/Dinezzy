@@ -10,7 +10,7 @@ import type { PublicTable, Restaurant } from "@/lib/types";
 import { createCustomerTableSession, getAvailableTables } from "@/lib/data/table-actions";
 import { cartActions } from "@/lib/cart-store";
 import { DEFAULT_MAX_PARTY, guestsLabel, matchTables } from "@/lib/seating";
-import { cn } from "@/lib/utils";
+import { cn, safeUuid } from "@/lib/utils";
 import { PartySizeStep } from "./party-size-step";
 import { TablePickerStep } from "./table-picker-step";
 import { ConfirmStep } from "./confirm-step";
@@ -62,7 +62,7 @@ export function SeatingFlow({ restaurant, initialTables, demoMode }: SeatingFlow
 
   function confirm() {
     if (!selected || pending) return;
-    requestId.current ??= crypto.randomUUID();
+    requestId.current ??= safeUuid();
     const payload = { restaurantSlug: restaurant.slug, tableId: selected.id, guestCount: guests, requestId: requestId.current };
     startTransition(async () => {
       try {
