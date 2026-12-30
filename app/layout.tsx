@@ -35,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${dmSans.variable} ${fraunces.variable} bg-background antialiased`}
     >
-      <body className="min-h-dvh font-sans text-foreground">{children}</body>
+      <body className="min-h-dvh overflow-x-clip font-sans text-foreground">{children}</body>
     </html>
   );
 }
