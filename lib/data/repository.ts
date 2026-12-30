@@ -2,7 +2,8 @@ import "server-only";
 
 import crypto from "node:crypto";
 import type { Dish, Menu, Order, OrderStatus, Restaurant, TableSession } from "../types";
-import { demoMenu, demoRestaurant, sampleOrder } from "./demo-data";
+import { demoMenu, demoRestaurant } from "./demo-data";
+import { operationsStore } from "./operations-store";
 import { tableStore } from "./table-store";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -35,9 +36,6 @@ export class OrderingUnavailableError extends Error {
   }
 }
 
-const globalOrders = globalThis as unknown as { __mynuDemoOrders?: Map<string, Order> };
-const demoOrders = (globalOrders.__mynuDemoOrders ??= new Map<string, Order>());
-
 const demoRepository: CustomerRepository = {
   async getTableSession(token) {
     return tableStore.resolve(token)?.session ?? null;
@@ -49,30 +47,14 @@ const demoRepository: CustomerRepository = {
     return slug === demoRestaurant.slug ? demoMenu : null;
   },
   async getOrder(slug, orderId) {
-    const stored = demoOrders.get(orderId);
-    if (stored && stored.restaurantSlug === slug) return stored;
-    return slug === sampleOrder.restaurantSlug && orderId === sampleOrder.id ? sampleOrder : null;
+    return operationsStore.getCustomerOrder(slug, orderId);
   },
   async createOrder(order, tableToken) {
     const session = tableStore.resolve(tableToken)?.session;
     if (!session) {
       throw new Error("Invalid table session.");
     }
-    const id = `ord_${crypto.randomBytes(6).toString("hex")}`;
-    const num = `DNZ-${String(1001 + demoOrders.size)}`;
-    const now = new Date().toISOString();
-    const record: Order = {
-      ...order,
-      id,
-      orderNumber: num,
-      tableLabel: session.tableLabel,
-      createdAt: now,
-      history: [{ status: "received", at: now }],
-      estimatedPrepMinutes: 18,
-      isSample: true,
-    };
-    demoOrders.set(id, record);
-    return id;
+    return operationsStore.createOrderFromCustomer(order, session);
   },
 };
 

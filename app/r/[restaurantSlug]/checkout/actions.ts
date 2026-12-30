@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { OrderingUnavailableError, repository } from "@/lib/data/repository";
 import { computeTotals, selectionLabels, unitPriceFor, validateSelection } from "@/lib/pricing";
 import type { OrderLine, PaymentMethod, PlaceOrderInput, PlaceOrderResult } from "@/lib/types";
@@ -107,6 +108,12 @@ export async function placeOrder(raw: unknown): Promise<PlaceOrderResult> {
       },
       session.token,
     );
+    revalidatePath("/admin");
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin/kitchen");
+    revalidatePath("/admin/billing");
+    revalidatePath("/admin/tables");
+    revalidatePath("/admin/reports");
     return { ok: true, orderId };
   } catch (error) {
     if (error instanceof OrderingUnavailableError) {

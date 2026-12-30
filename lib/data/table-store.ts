@@ -380,4 +380,29 @@ export const tableStore = {
       activeSessionId: null,
     });
   },
+
+  attachOrder(token: string, orderId: string, openBillAmount: number, customerName?: string) {
+    const resolved = this.resolve(token);
+    if (!resolved) return;
+    const table = store.tables.find((t) => t.id === resolved.session.tableId);
+    if (!table) return;
+    let s = activeSession(table);
+    if (!s) {
+      s = openSession(table, resolved.session.guestCount ?? 1, "qr", token);
+    }
+    if (!s.orderIds.includes(orderId)) s.orderIds.push(orderId);
+    s.billAmount = openBillAmount;
+    if (customerName && !s.customerName) s.customerName = customerName;
+    s.updatedAt = nowIso();
+  },
+
+  setBillAmountByLabel(tableLabel: string, openBillAmount: number) {
+    const table = store.tables.find((t) => t.label === tableLabel);
+    if (!table) return;
+    const s = activeSession(table);
+    if (s) {
+      s.billAmount = openBillAmount;
+      s.updatedAt = nowIso();
+    }
+  },
 };

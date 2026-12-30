@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRightLeft, BrushCleaning, DoorClosed, DoorOpen, Eye, Merge, Pencil, Plus, QrCode, ReceiptText, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { SAMPLE_NOW } from "@/lib/admin/fixtures/operations";
 import { TABLE_STATUS, formatDuration, formatDateTime, minutesBetween } from "@/lib/admin/format";
 import type { TableActions } from "@/lib/admin/handlers";
@@ -36,6 +37,7 @@ type Dialog =
   | null;
 
 export function TablesWorkspace({ initialTables, orders, now = SAMPLE_NOW, actions = {} }: TablesWorkspaceProps) {
+  useAutoRefresh(4000);
   const { notify } = useToast();
   const router = useRouter();
   const [tables, setTables] = useState(initialTables);

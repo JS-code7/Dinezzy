@@ -1,7 +1,8 @@
 "use client";
 
 import { Banknote, CircleAlert, CreditCard, Download, FileText, Landmark, Plus, Printer, Smartphone, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { billLines, computeBill } from "@/lib/admin/billing";
 import { SAMPLE_NOW } from "@/lib/admin/fixtures/operations";
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS, formatDateTime } from "@/lib/admin/format";
@@ -39,8 +40,13 @@ const METHOD_ICON: Record<AdminPaymentMethod, typeof Banknote> = {
 const REFERENCE_REQUIRED: AdminPaymentMethod[] = ["upi", "card"];
 
 export function BillingPanel({ tables, orders: initialOrders, invoices, taxes, restaurant, enabledMethods, now = SAMPLE_NOW, actions = {} }: BillingPanelProps) {
+  useAutoRefresh(4000);
   const { notify } = useToast();
   const [orders, setOrders] = useState(initialOrders);
+
+  useEffect(() => {
+    setOrders(initialOrders);
+  }, [initialOrders]);
   const billable = useMemo(
     () => tables.filter((t) => orders.some((o) => o.tableLabel === t.label && o.paymentStatus !== "paid" && o.status !== "cancelled")),
     [tables, orders],
@@ -90,7 +96,7 @@ export function BillingPanel({ tables, orders: initialOrders, invoices, taxes, r
     }
     setSubmitting(true);
     try {
-      await actions.recordPayment({
+      const outcome = await actions.recordPayment({
         tableId: table.id,
         orderIds: included.map((o) => o.id),
         method,
@@ -99,6 +105,10 @@ export function BillingPanel({ tables, orders: initialOrders, invoices, taxes, r
         discount: totals.discount,
         additionalCharges: charges,
       });
+      if (outcome && !outcome.ok) {
+        setPaymentError(outcome.message);
+        return;
+      }
       setOrders((list) => list.map((o) => (included.some((i) => i.id === o.id) ? { ...o, paymentStatus: "paid", paymentMethod: method } : o)));
       closeConfirm();
       notify(`Payment of ${formatMoney(totals.total)} recorded for ${table.label}.`, "success");

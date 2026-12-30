@@ -1,17 +1,37 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { setTicketItemReadyAction, updateTicketStatusAction } from "@/app/admin/actions";
 import { KitchenBoard } from "@/components/admin/kitchen-board";
 import { PageHeader, SampleDataNotice } from "@/components/admin/page-header";
-import { SAMPLE_NOW, sampleKotTickets } from "@/lib/admin/fixtures/operations";
+import { operationsStore } from "@/lib/data/operations-store";
 
 export const metadata = { title: "Kitchen Display" };
+
+async function KitchenData() {
+  await connection();
+  return (
+    <KitchenBoard
+      initialTickets={operationsStore.listKotTickets()}
+      now={new Date().toISOString()}
+      liveClock
+      actions={{
+        updateTicketStatus: updateTicketStatusAction,
+        setItemReady: setTicketItemReadyAction,
+      }}
+    />
+  );
+}
 
 export default function AdminKitchenPage() {
   return (
     <>
       <PageHeader title="Kitchen display" description="Live tickets for the pass. Tap to accept, start and finish." />
       <SampleDataNotice>
-        Tickets and elapsed times are fixtures frozen at 1:10 pm. Enable the live clock once tickets come from your orders feed.
+        Synced live with customer orders and order tracking. Auto-refreshes every 4 seconds.
       </SampleDataNotice>
-      <KitchenBoard initialTickets={sampleKotTickets} now={SAMPLE_NOW} />
+      <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">Loading kitchen tickets…</p>}>
+        <KitchenData />
+      </Suspense>
     </>
   );
 }

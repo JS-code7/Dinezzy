@@ -2,6 +2,7 @@
 
 import { AlarmClock, BellRing, ChefHat, CircleCheck, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { SAMPLE_NOW } from "@/lib/admin/fixtures/operations";
 import type { KitchenActions } from "@/lib/admin/handlers";
 import type { KotItem, KotStatus, KotTicket } from "@/lib/admin/types";
@@ -49,11 +50,16 @@ function playChime() {
 }
 
 export function KitchenBoard({ initialTickets, now: nowProp = SAMPLE_NOW, liveClock = false, actions = {} }: KitchenBoardProps) {
+  useAutoRefresh(4000);
   const { notify } = useToast();
   const [tickets, setTickets] = useState(initialTickets);
   const [now, setNow] = useState(nowProp);
   const [sound, setSound] = useState(false);
   const knownIds = useRef(new Set(initialTickets.map((t) => t.id)));
+
+  useEffect(() => {
+    setTickets(initialTickets);
+  }, [initialTickets]);
 
   useEffect(() => {
     if (!liveClock) return;
@@ -68,7 +74,8 @@ export function KitchenBoard({ initialTickets, now: nowProp = SAMPLE_NOW, liveCl
     if (fresh.length && sound) playChime();
   }, [tickets, sound]);
 
-  const move = (ticket: KotTicket, status: KotStatus) => {
+  const move = async (ticket: KotTicket, status: KotStatus) => {
+    const prev = tickets;
     setTickets((list) =>
       list.map((t) =>
         t.id === ticket.id
@@ -76,8 +83,17 @@ export function KitchenBoard({ initialTickets, now: nowProp = SAMPLE_NOW, liveCl
           : t,
       ),
     );
-    void actions.updateTicketStatus?.(ticket.id, status);
-    notify(UNSAVED_NOTICE);
+    if (!actions.updateTicketStatus) {
+      notify(UNSAVED_NOTICE);
+      return;
+    }
+    const res = await actions.updateTicketStatus(ticket.id, status);
+    if (res && !res.ok) {
+      setTickets(prev);
+      notify(res.message);
+      return;
+    }
+    notify(`${ticket.kotNumber} moved to ${status}.`, "success");
   };
 
   const toggleItem = (ticket: KotTicket, item: KotItem) => {

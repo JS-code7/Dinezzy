@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/admin/page-header";
 import { TablesWorkspace } from "@/components/admin/tables-workspace";
-import { sampleOrders } from "@/lib/admin/fixtures/operations";
 import { demoRestaurant } from "@/lib/data/demo-data";
+import { operationsStore } from "@/lib/data/operations-store";
 import { tableStore } from "@/lib/data/table-store";
 import {
   closeSessionAction,
@@ -36,11 +36,12 @@ export default function AdminTablesPage() {
 async function TablesData() {
   await connection();
   const tables = tableStore.listAdminTables(demoRestaurant.slug);
+  const orders = operationsStore.listOrders();
 
   return (
     <TablesWorkspace
       initialTables={tables}
-      orders={sampleOrders}
+      orders={orders}
       now={new Date().toISOString()}
       actions={{
         openTable: openTableAction,

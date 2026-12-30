@@ -1,16 +1,25 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
 import { PageHeader, SampleDataNotice } from "@/components/admin/page-header";
 import { ReportsWorkspace } from "@/components/admin/reports-workspace";
 import { sampleIngredients } from "@/lib/admin/fixtures/ingredients";
-import { sampleOrders } from "@/lib/admin/fixtures/operations";
+import { operationsStore } from "@/lib/data/operations-store";
 
 export const metadata = { title: "Reports" };
+
+async function ReportsData() {
+  await connection();
+  return <ReportsWorkspace orders={operationsStore.listOrders()} ingredients={sampleIngredients} />;
+}
 
 export default function AdminReportsPage() {
   return (
     <>
       <PageHeader title="Reports" description="Export sales, tax, payments and stock valuation." />
-      <SampleDataNotice>CSV files are generated from the sample orders and ingredients in this preview.</SampleDataNotice>
-      <ReportsWorkspace orders={sampleOrders} ingredients={sampleIngredients} />
+      <SampleDataNotice>CSV files are generated from live demo orders and ingredients on this server.</SampleDataNotice>
+      <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">Loading reports…</p>}>
+        <ReportsData />
+      </Suspense>
     </>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { ORDER_STATUS } from "@/lib/admin/format";
 import type { OrderActions } from "@/lib/admin/handlers";
 import type { AdminOrder, AdminOrderStatus } from "@/lib/admin/types";
@@ -22,11 +23,16 @@ interface OrdersWorkspaceProps {
 }
 
 export function OrdersWorkspace({ initialOrders, initialTable, initialOrderId, actions = {} }: OrdersWorkspaceProps) {
+  useAutoRefresh(4000);
   const { notify } = useToast();
   const [orders, setOrders] = useState(initialOrders);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState(initialTable ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(initialOrderId ?? null);
+
+  useEffect(() => {
+    setOrders(initialOrders);
+  }, [initialOrders]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: orders.length };
@@ -51,12 +57,22 @@ export function OrdersWorkspace({ initialOrders, initialTable, initialOrderId, a
 
   const selected = orders.find((o) => o.id === selectedId) ?? null;
 
-  const setStatus = (order: AdminOrder, status: AdminOrderStatus) => {
+  const setStatus = async (order: AdminOrder, status: AdminOrderStatus) => {
+    const prev = orders;
     setOrders((list) =>
       list.map((o) => (o.id === order.id ? { ...o, status, history: [...o.history, { status, at: new Date().toISOString(), by: "You" }] } : o)),
     );
-    void actions.updateStatus?.(order.id, status);
-    notify(UNSAVED_NOTICE);
+    if (!actions.updateStatus) {
+      notify(UNSAVED_NOTICE);
+      return;
+    }
+    const res = await actions.updateStatus(order.id, status);
+    if (res && !res.ok) {
+      setOrders(prev);
+      notify(res.message);
+      return;
+    }
+    notify(`${order.orderNumber} marked ${ORDER_STATUS[status].label}.`, "success");
   };
 
   return (
@@ -107,10 +123,29 @@ export function OrdersWorkspace({ initialOrders, initialTable, initialOrderId, a
       <OrderDetailsDrawer
         order={selected}
         onClose={() => setSelectedId(null)}
-        onAdvance={setStatus}
-        onCancel={(order, reason) => {
-          setStatus(order, "cancelled");
-          void actions.cancelOrder?.(order.id, reason);
+        onAdvance={(order, status) => {
+          void setStatus(order, status);
+        }}
+        onCancel={async (order, reason) => {
+          const prev = orders;
+          setOrders((list) =>
+            list.map((o) =>
+              o.id === order.id
+                ? { ...o, status: "cancelled", note: reason ? `Cancelled: ${reason}` : o.note, history: [...o.history, { status: "cancelled", at: new Date().toISOString(), by: "You" }] }
+                : o,
+            ),
+          );
+          if (!actions.cancelOrder) {
+            notify(UNSAVED_NOTICE);
+            return;
+          }
+          const res = await actions.cancelOrder(order.id, reason);
+          if (res && !res.ok) {
+            setOrders(prev);
+            notify(res.message);
+            return;
+          }
+          notify(`${order.orderNumber} cancelled.`, "success");
         }}
         onPrintKot={(order) => {
           void actions.printKot?.(order.id);

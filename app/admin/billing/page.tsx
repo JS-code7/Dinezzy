@@ -1,32 +1,47 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { recordPaymentAction } from "@/app/admin/actions";
 import { BillingPanel } from "@/components/admin/billing-panel";
 import { PageHeader, SampleDataNotice } from "@/components/admin/page-header";
-import { sampleInvoices } from "@/lib/admin/fixtures/insights";
-import { SAMPLE_NOW, sampleOrders, sampleTables } from "@/lib/admin/fixtures/operations";
 import { demoRestaurant } from "@/lib/data/demo-data";
+import { operationsStore } from "@/lib/data/operations-store";
+import { tableStore } from "@/lib/data/table-store";
 
 export const metadata = { title: "Billing" };
+
+async function BillingData() {
+  await connection();
+  return (
+    <BillingPanel
+      tables={tableStore.listAdminTables(demoRestaurant.slug)}
+      orders={operationsStore.listOrders()}
+      invoices={operationsStore.listInvoices()}
+      taxes={demoRestaurant.taxes}
+      restaurant={{
+        name: demoRestaurant.name,
+        logoUrl: demoRestaurant.logoUrl,
+        address: "Sample address · replace in Settings",
+        gstin: "Not configured",
+      }}
+      enabledMethods={["cash", "upi", "card", "other"]}
+      now={new Date().toISOString()}
+      actions={{
+        recordPayment: recordPaymentAction,
+      }}
+    />
+  );
+}
 
 export default function AdminBillingPage() {
   return (
     <>
       <PageHeader title="Billing" description="Itemised bills, GST, discounts and payment records." />
       <SampleDataNotice>
-        Payments are never marked as received in this preview. Connect a recordPayment handler to your payments service to enable it.
+        Demo mode: recording a cash/UPI/card confirmation updates the order, invoice history and table bill immediately in server memory (no real gateway charge).
       </SampleDataNotice>
-      <BillingPanel
-        tables={sampleTables}
-        orders={sampleOrders}
-        invoices={sampleInvoices}
-        taxes={demoRestaurant.taxes}
-        restaurant={{
-          name: demoRestaurant.name,
-          logoUrl: demoRestaurant.logoUrl,
-          address: "Sample address · replace in Settings",
-          gstin: "Not configured",
-        }}
-        enabledMethods={["cash", "upi", "card", "other"]}
-        now={SAMPLE_NOW}
-      />
+      <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">Loading billing…</p>}>
+        <BillingData />
+      </Suspense>
     </>
   );
 }

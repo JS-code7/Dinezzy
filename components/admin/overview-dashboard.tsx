@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Armchair, ArrowRight, Boxes, CheckCircle2, Clock3, IndianRupee, ReceiptText, ShoppingBag } from "lucide-react";
 import { useState } from "react";
+import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { DATE_RANGES, type OverviewData } from "@/lib/admin/fixtures/insights";
 import { ORDER_STATUS, STOCK_STATUS, TABLE_STATUS, formatDateTime } from "@/lib/admin/format";
 import { availableStock, formatQty, isExpiringSoon, stockLevel } from "@/lib/admin/stock";
@@ -25,6 +26,7 @@ interface OverviewDashboardProps {
 }
 
 export function OverviewDashboard({ overviews, recentOrders, tables, alerts, referenceNow }: OverviewDashboardProps) {
+  useAutoRefresh(4000);
   const [range, setRange] = useState<DateRangeKey>("today");
   const data = overviews[range];
   const m = data.metrics;
