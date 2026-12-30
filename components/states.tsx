@@ -91,11 +91,6 @@ export function ErrorState({ title, description, action, children, className }: 
   );
 }
 
-export function SampleDataNotice({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 rounded-lg border border-dashed border-cocoa/30 bg-soft-white/70 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
-      <Image src="/images/restaurant-logo.png" alt="" width={20} height={20} className="mt-0.5 rounded-full" />
-      <span>{children}</span>
-    </p>
-  );
+export function SampleDataNotice({ children: _children }: { children: ReactNode }) {
+  return null;
 }

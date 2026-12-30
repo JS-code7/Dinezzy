@@ -1,18 +1,29 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Clock } from "lucide-react";
+import { ArrowLeft, Clock } from "lucide-react";
 import type { Order, Restaurant } from "@/lib/types";
 import { formatMoney, PAYMENT_LABELS, PAYMENT_STATUS_LABELS } from "@/lib/utils";
-import { SampleDataNotice } from "./states";
 
 export function OrderConfirmation({ order, restaurant }: { order: Order; restaurant: Restaurant }) {
   const money = (n: number) => formatMoney(n, restaurant.currency, restaurant.locale);
 
   return (
     <div className="flex flex-col gap-8">
-      {order.isSample && (
-        <SampleDataNotice>This is a sample order for previewing the screen. It was not sent to any kitchen.</SampleDataNotice>
-      )}
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          href={`/r/${restaurant.slug}/menu`}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-soft-white px-4 text-sm font-medium text-foreground ring-1 ring-border transition hover:bg-blush/40"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          Back to menu
+        </Link>
+        <Link
+          href={`/r/${restaurant.slug}/cart`}
+          className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium text-cocoa underline-offset-4 hover:underline"
+        >
+          View cart
+        </Link>
+      </div>
 
       <div className="flex flex-col items-center gap-5 text-center">
         <Image

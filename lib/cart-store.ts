@@ -14,15 +14,24 @@ export interface BoundTable {
   zone?: string;
 }
 
+export interface PreviousOrderSnapshot {
+  id: string;
+  orderNumber: string;
+  lines: CartLine[];
+  total: number;
+  placedAt: string;
+}
+
 interface SessionState {
   restaurantSlug: string | null;
   table: BoundTable | null;
   lines: CartLine[];
+  previousOrders: PreviousOrderSnapshot[];
   favourites: string[];
 }
 
 const STORAGE_KEY = "mynu:table-session:v1";
-const EMPTY: SessionState = { restaurantSlug: null, table: null, lines: [], favourites: [] };
+const EMPTY: SessionState = { restaurantSlug: null, table: null, lines: [], previousOrders: [], favourites: [] };
 export const MAX_QUANTITY_PER_DISH = 20;
 
 let state: SessionState = EMPTY;
@@ -85,6 +94,7 @@ export const cartActions = {
       restaurantSlug,
       table,
       lines: sameRestaurant ? state.lines : [],
+      previousOrders: sameRestaurant ? (state.previousOrders ?? []) : [],
     });
   },
   add(line: Omit<CartLine, "lineId">) {
@@ -120,6 +130,30 @@ export const cartActions = {
   clear() {
     load();
     commit({ ...state, lines: [] });
+  },
+  archiveAndClear(orderId: string, orderNumber: string, total: number) {
+    load();
+    const prev = state.previousOrders ?? [];
+    const nextPrev =
+      state.lines.length > 0
+        ? [
+            {
+              id: orderId,
+              orderNumber,
+              lines: state.lines.map((l) => ({ ...l })),
+              total,
+              placedAt: new Date().toISOString(),
+            },
+            ...prev.filter((o) => o.id !== orderId),
+          ].slice(0, 10)
+        : prev;
+    commit({ ...state, lines: [], previousOrders: nextPrev });
+  },
+  reorderLines(linesToAdd: CartLine[]) {
+    for (const line of linesToAdd) {
+      const { lineId: _id, ...rest } = line;
+      this.add(rest);
+    }
   },
   toggleFavourite(dishId: string) {
     load();

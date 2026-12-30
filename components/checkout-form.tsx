@@ -43,7 +43,7 @@ export function CheckoutForm({ restaurant }: { restaurant: Restaurant }) {
     });
     if (res.ok) {
       if (res.order) publishPlacedOrder(res.order);
-      cartActions.clear();
+      cartActions.archiveAndClear(res.orderId, res.order?.orderNumber ?? res.orderId, res.order?.total ?? total);
       router.push(`/r/${restaurant.slug}/order/${res.orderId}`);
     }
     return res;

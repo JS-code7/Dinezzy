@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { useTableSession } from "@/lib/cart-store";
+import { cartActions, useTableSession } from "@/lib/cart-store";
 import { computeTotals } from "@/lib/pricing";
 import type { TaxRule } from "@/lib/types";
 import { cn, formatMoney } from "@/lib/utils";
@@ -18,25 +18,85 @@ interface CartContentsProps {
   className?: string;
 }
 
-/** The cart list, totals and checkout action. Used by the drawer and the cart page. */
+/** The cart list, previous orders at this table, totals and checkout action. */
 export function CartContents({ restaurantSlug, currency, locale, taxes, className }: CartContentsProps) {
-  const { lines, subtotal, itemCount } = useTableSession();
+  const { lines, previousOrders = [], subtotal, itemCount } = useTableSession();
   const { taxLines, total } = computeTotals(subtotal, taxes);
   const money = (n: number) => formatMoney(n, currency, locale);
 
+  const previousSection = previousOrders.length > 0 ? (
+    <section aria-labelledby="prev-orders-heading" className="mt-6 flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      <h3 id="prev-orders-heading" className="font-serif text-lg text-foreground">
+        Previously ordered at this table
+      </h3>
+      <ul className="flex flex-col gap-3">
+        {previousOrders.map((prev) => (
+          <li key={prev.id} className="flex flex-col gap-2 rounded-lg bg-soft-white p-3 ring-1 ring-border">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-cocoa">{prev.orderNumber}</span>
+              <span className="font-medium tabular-nums text-foreground">{money(prev.total)}</span>
+            </div>
+            <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
+              {prev.lines.map((item) => (
+                <li key={item.lineId} className="flex justify-between gap-2">
+                  <span className="truncate">
+                    {item.quantity} × {item.name}
+                  </span>
+                  <span className="shrink-0 tabular-nums">{money(item.unitPrice * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => cartActions.reorderLines(prev.lines)}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-cocoa px-3.5 text-xs font-medium text-soft-white transition hover:bg-cocoa/90"
+              >
+                <RotateCcw className="size-3.5" aria-hidden />
+                Order again
+              </button>
+              <Link
+                href={`/r/${restaurantSlug}/order/${prev.id}/track`}
+                className="inline-flex min-h-9 items-center rounded-full px-3.5 text-xs font-medium text-foreground ring-1 ring-border transition hover:bg-muted"
+              >
+                Track order
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ) : null;
+
   if (lines.length === 0) {
     return (
-      <EmptyState
-        title="Your table is waiting"
-        description="Nothing in your cart yet. Pick something from the menu and it will appear here."
-        action={{ href: `/r/${restaurantSlug}/menu`, label: "Browse the menu" }}
-        className={className}
-      />
+      <div className={cn("flex flex-col", className)}>
+        <EmptyState
+          title="Your cart is ready for more"
+          description={
+            previousOrders.length > 0
+              ? "Your previous order is shown below. Add new dishes from the menu or tap Order again."
+              : "Nothing in your cart yet. Pick something from the menu and it will appear here."
+          }
+          action={{ href: `/r/${restaurantSlug}/menu`, label: "Back to the menu" }}
+        />
+        {previousSection}
+      </div>
     );
   }
 
   return (
     <div className={cn("flex flex-col", className)}>
+      <div className="mb-2 pt-2">
+        <Link
+          href={`/r/${restaurantSlug}/menu`}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-soft-white px-3.5 text-xs font-medium text-foreground ring-1 ring-border transition hover:bg-blush/40"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden />
+          Back to menu
+        </Link>
+      </div>
+
       <ul className="divide-y divide-border">
         {lines.map((line) => (
           <CartItem key={line.lineId} line={line} currency={currency} locale={locale} />
@@ -77,6 +137,8 @@ export function CartContents({ restaurantSlug, currency, locale, taxes, classNam
           </span>
         </span>
       </Link>
+
+      {previousSection}
     </div>
   );
 }

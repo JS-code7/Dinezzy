@@ -1,4 +1,3 @@
-import { FlaskConical } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -20,22 +19,8 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
   );
 }
 
-/** Marks screens that read from fixtures rather than the restaurant database. */
-export function SampleDataNotice({ children, className }: { children?: ReactNode; className?: string }) {
-  return (
-    <p
-      className={cn(
-        "flex items-start gap-2 rounded-lg border border-honey/40 bg-honey/10 px-3 py-2 text-xs text-honey-ink",
-        className,
-      )}
-    >
-      <FlaskConical className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-      <span>
-        <strong className="font-semibold">Sample data.</strong>{" "}
-        {children ?? "These figures come from UI fixtures, not your restaurant database."}
-      </span>
-    </p>
-  );
+export function SampleDataNotice({ children: _children, className: _className }: { children?: ReactNode; className?: string }) {
+  return null;
 }
 
 export function Card({
