@@ -150,4 +150,46 @@ describe("Customer ↔ Admin ↔ Kitchen ↔ Billing live sync", () => {
     expect(tableStore.resolve(token)?.session.status).toBe("active");
     expect(verifyTableTokenPayload(`${token}x`)).toBeNull();
   });
+
+  it("maintains full received -> accepted -> preparing -> ready -> served chain across cold lambdas via snapshot upsert", () => {
+    const remoteId = "ord_remote_chain_1";
+    const snapshot = {
+      id: remoteId,
+      orderNumber: "ORD-9001",
+      kotNumber: "KOT-9001",
+      tableLabel: "T-04",
+      customerName: "Riya",
+      lines: [
+        {
+          id: "l_1",
+          dishId: "paneer-tikka",
+          name: "Paneer Tikka",
+          quantity: 1,
+          unitPrice: 36000,
+          modifiers: [],
+        },
+      ],
+      subtotal: 36000,
+      taxes: [{ id: "gst", label: "GST", amount: 1800 }],
+      total: 37800,
+      status: "new" as const,
+      paymentStatus: "unpaid" as const,
+      paymentMethod: "pay-at-counter" as const,
+      createdAt: new Date().toISOString(),
+      history: [{ status: "new" as const, at: new Date().toISOString(), by: "Guest · QR order" }],
+    };
+
+    // Simulate cold Vercel lambda advancing an order created on another lambda
+    operationsStore.updateOrderStatus(remoteId, "accepted", "Owner", snapshot);
+    expect(operationsStore.getCustomerOrder(demoRestaurant.slug, remoteId)?.status).toBe("accepted");
+
+    operationsStore.updateTicketStatus(`kot_${remoteId}`, "preparing");
+    expect(operationsStore.getCustomerOrder(demoRestaurant.slug, remoteId)?.status).toBe("preparing");
+
+    operationsStore.updateOrderStatus(remoteId, "ready", "Kitchen");
+    expect(operationsStore.getCustomerOrder(demoRestaurant.slug, remoteId)?.status).toBe("ready");
+
+    operationsStore.updateTicketStatus(`kot_${remoteId}`, "served");
+    expect(operationsStore.getCustomerOrder(demoRestaurant.slug, remoteId)?.status).toBe("served");
+  });
 });

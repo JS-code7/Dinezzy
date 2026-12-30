@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionOutcome } from "@/lib/admin/handlers";
-import type { AdminOrderStatus, KotStatus, RecordPaymentInput } from "@/lib/admin/types";
+import type { AdminOrder, AdminOrderStatus, KotStatus, KotTicket, RecordPaymentInput } from "@/lib/admin/types";
 import { demoRestaurant } from "@/lib/data/demo-data";
 import { operationsStore } from "@/lib/data/operations-store";
 import { requireStaffAccess } from "@/lib/staff-auth";
@@ -28,11 +28,15 @@ async function authorize(permission: Permission): Promise<{ ok: true; actor: str
   return { ok: true, actor: `${access.staff.name} (${access.staff.role})` };
 }
 
-export async function updateOrderStatusAction(orderId: string, status: AdminOrderStatus): Promise<ActionOutcome> {
+export async function updateOrderStatusAction(
+  orderId: string,
+  status: AdminOrderStatus,
+  snapshot?: AdminOrder,
+): Promise<ActionOutcome> {
   const auth = await authorize("orders:write");
   if (!("actor" in auth)) return auth;
   try {
-    operationsStore.updateOrderStatus(orderId, status, auth.actor);
+    operationsStore.updateOrderStatus(orderId, status, auth.actor, snapshot);
     revalidateAll(orderId);
     return { ok: true };
   } catch (err) {
@@ -52,11 +56,15 @@ export async function cancelOrderAction(orderId: string, reason: string): Promis
   }
 }
 
-export async function updateTicketStatusAction(ticketId: string, status: KotStatus): Promise<ActionOutcome> {
+export async function updateTicketStatusAction(
+  ticketId: string,
+  status: KotStatus,
+  snapshot?: KotTicket,
+): Promise<ActionOutcome> {
   const auth = await authorize("kitchen:write");
   if (!("actor" in auth)) return auth;
   try {
-    operationsStore.updateTicketStatus(ticketId, status);
+    operationsStore.updateTicketStatus(ticketId, status, snapshot);
     const orderId = ticketId.startsWith("kot_") ? ticketId.slice(4) : undefined;
     revalidateAll(orderId);
     return { ok: true };

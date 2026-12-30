@@ -6,9 +6,11 @@
  * local state and tells the user the change was not saved. Nothing here talks to a backend.
  */
 import type {
+  AdminOrder,
   AdminOrderStatus,
   IngredientInput,
   KotStatus,
+  KotTicket,
   MenuItemInput,
   RecordPaymentInput,
   StockAdjustmentInput,
@@ -32,7 +34,7 @@ export interface TableActions {
 }
 
 export interface OrderActions {
-  updateStatus?: (orderId: string, status: AdminOrderStatus) => Result;
+  updateStatus?: (orderId: string, status: AdminOrderStatus, snapshot?: AdminOrder) => Result;
   cancelOrder?: (orderId: string, reason: string) => Result;
   printKot?: (orderId: string) => Result;
 }
@@ -46,7 +48,7 @@ export interface MenuActions {
 }
 
 export interface KitchenActions {
-  updateTicketStatus?: (ticketId: string, status: KotStatus) => Result;
+  updateTicketStatus?: (ticketId: string, status: KotStatus, snapshot?: KotTicket) => Result;
   setItemReady?: (ticketId: string, itemId: string, ready: boolean) => Result;
 }
 

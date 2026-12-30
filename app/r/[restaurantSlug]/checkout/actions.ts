@@ -119,7 +119,7 @@ export async function placeOrder(raw: unknown): Promise<PlaceOrderResult> {
     revalidatePath("/admin/billing");
     revalidatePath("/admin/tables");
     revalidatePath("/admin/reports");
-    return { ok: true, orderId };
+    return { ok: true, orderId, order: saved ?? undefined };
   } catch (error) {
     if (error instanceof OrderingUnavailableError) {
       return fail(

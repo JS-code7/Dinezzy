@@ -349,8 +349,38 @@ export const operationsStore = {
     return id;
   },
 
-  updateOrderStatus(orderId: string, status: AdminOrderStatus, by = "Staff"): AdminOrder {
-    const order = state.orders.find((o) => o.id === orderId);
+  updateOrderStatus(
+    orderId: string,
+    status: AdminOrderStatus,
+    by = "Staff",
+    snapshot?: AdminOrder,
+  ): AdminOrder {
+    let order = state.orders.find((o) => o.id === orderId);
+    if (!order && snapshot) {
+      order = structuredClone(snapshot);
+      state.orders.unshift(order);
+      if (status !== "cancelled" && !state.tickets.some((t) => t.id === `kot_${orderId}`)) {
+        const mappedInitial = toKotStatus(order.status) ?? "new";
+        state.tickets.push({
+          id: `kot_${order.id}`,
+          kotNumber: order.kotNumber,
+          orderNumber: order.orderNumber,
+          tableLabel: order.tableLabel,
+          createdAt: order.createdAt,
+          status: mappedInitial,
+          priority: "normal",
+          targetMinutes: 20,
+          items: order.lines.map((l) => ({
+            id: l.id,
+            name: l.name,
+            quantity: l.quantity,
+            modifiers: l.modifiers,
+            note: l.instructions,
+            ready: mappedInitial === "ready" || mappedInitial === "served",
+          })),
+        });
+      }
+    }
     if (!order) throw new Error("Order not found.");
 
     const at = nowIso();
@@ -383,8 +413,12 @@ export const operationsStore = {
     return this.updateOrderStatus(orderId, "cancelled", by);
   },
 
-  updateTicketStatus(ticketId: string, status: KotStatus): KotTicket {
-    const ticket = state.tickets.find((t) => t.id === ticketId);
+  updateTicketStatus(ticketId: string, status: KotStatus, snapshot?: KotTicket): KotTicket {
+    let ticket = state.tickets.find((t) => t.id === ticketId);
+    if (!ticket && snapshot) {
+      ticket = structuredClone(snapshot);
+      state.tickets.push(ticket);
+    }
     if (!ticket) throw new Error("KOT ticket not found.");
 
     ticket.status = status;

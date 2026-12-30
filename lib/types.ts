@@ -230,7 +230,7 @@ export interface PlaceOrderInput {
 }
 
 export type PlaceOrderResult =
-  | { ok: true; orderId: string }
+  | { ok: true; orderId: string; order?: Order }
   | { ok: false; code: "validation" | "ordering-unavailable" | "unknown"; message: string };
 
 export type OrderIssueCategory =

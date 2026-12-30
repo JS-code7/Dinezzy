@@ -6,6 +6,7 @@ import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { ORDER_STATUS } from "@/lib/admin/format";
 import type { OrderActions } from "@/lib/admin/handlers";
 import type { AdminOrder, AdminOrderStatus } from "@/lib/admin/types";
+import { mergeAdminOrdersWithLive, publishOrderStatus, subscribeLiveOrderBus } from "@/lib/live-order-bus";
 import { cn } from "@/lib/utils";
 import { OrderDetailsDrawer } from "./order-details-drawer";
 import { OrderTable } from "./order-table";
@@ -41,8 +42,8 @@ export function OrdersWorkspace({ initialOrders, initialTable, initialOrderId, a
   const overridesRef = useRef(new Map<string, AdminOrder>());
 
   useEffect(() => {
-    setOrders(
-      initialOrders.map((incoming) => {
+    const sync = () => {
+      const merged = mergeAdminOrdersWithLive(initialOrders).map((incoming) => {
         const local = overridesRef.current.get(incoming.id);
         if (!local) return incoming;
         if (STATUS_RANK[incoming.status] >= STATUS_RANK[local.status]) {
@@ -50,8 +51,11 @@ export function OrdersWorkspace({ initialOrders, initialTable, initialOrderId, a
           return incoming;
         }
         return local;
-      }),
-    );
+      });
+      setOrders(merged);
+    };
+    sync();
+    return subscribeLiveOrderBus(() => sync());
   }, [initialOrders]);
 
   const counts = useMemo(() => {
@@ -86,11 +90,12 @@ export function OrdersWorkspace({ initialOrders, initialTable, initialOrderId, a
     };
     overridesRef.current.set(order.id, updated);
     setOrders((list) => list.map((o) => (o.id === order.id ? updated : o)));
+    publishOrderStatus({ orderId: order.id, orderNumber: order.orderNumber, adminStatus: status, by: "Staff" });
     if (!actions.updateStatus) {
       notify(UNSAVED_NOTICE);
       return;
     }
-    const res = await actions.updateStatus(order.id, status);
+    const res = await actions.updateStatus(order.id, status, order);
     if (res && !res.ok) {
       overridesRef.current.delete(order.id);
       setOrders(prev);
@@ -161,6 +166,7 @@ export function OrdersWorkspace({ initialOrders, initialTable, initialOrderId, a
           };
           overridesRef.current.set(order.id, cancelled);
           setOrders((list) => list.map((o) => (o.id === order.id ? cancelled : o)));
+          publishOrderStatus({ orderId: order.id, orderNumber: order.orderNumber, adminStatus: "cancelled", by: "Staff" });
           if (!actions.cancelOrder) {
             notify(UNSAVED_NOTICE);
             return;

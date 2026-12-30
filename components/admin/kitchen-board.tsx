@@ -6,6 +6,7 @@ import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { SAMPLE_NOW } from "@/lib/admin/fixtures/operations";
 import type { KitchenActions } from "@/lib/admin/handlers";
 import type { KotItem, KotStatus, KotTicket } from "@/lib/admin/types";
+import { kotToAdminStatus, mergeKotTicketsWithLive, publishOrderStatus, subscribeLiveOrderBus } from "@/lib/live-order-bus";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Toggle } from "./fields";
@@ -67,8 +68,8 @@ export function KitchenBoard({ initialTickets, now: nowProp = SAMPLE_NOW, liveCl
   const overridesRef = useRef(new Map<string, KotTicket>());
 
   useEffect(() => {
-    setTickets(
-      initialTickets.map((incoming) => {
+    const sync = () => {
+      const merged = mergeKotTicketsWithLive(initialTickets).map((incoming) => {
         const local = overridesRef.current.get(incoming.id);
         if (!local) return incoming;
         if (KOT_RANK[incoming.status] >= KOT_RANK[local.status]) {
@@ -76,8 +77,11 @@ export function KitchenBoard({ initialTickets, now: nowProp = SAMPLE_NOW, liveCl
           return incoming;
         }
         return local;
-      }),
-    );
+      });
+      setTickets(merged);
+    };
+    sync();
+    return subscribeLiveOrderBus(() => sync());
   }, [initialTickets]);
 
   useEffect(() => {
@@ -102,11 +106,18 @@ export function KitchenBoard({ initialTickets, now: nowProp = SAMPLE_NOW, liveCl
     };
     overridesRef.current.set(ticket.id, updated);
     setTickets((list) => list.map((t) => (t.id === ticket.id ? updated : t)));
+    const orderId = ticket.id.startsWith("kot_") ? ticket.id.slice(4) : ticket.orderNumber;
+    publishOrderStatus({
+      orderId,
+      orderNumber: ticket.orderNumber,
+      adminStatus: kotToAdminStatus(status),
+      by: "Kitchen",
+    });
     if (!actions.updateTicketStatus) {
       notify(UNSAVED_NOTICE);
       return;
     }
-    const res = await actions.updateTicketStatus(ticket.id, status);
+    const res = await actions.updateTicketStatus(ticket.id, status, ticket);
     if (res && !res.ok) {
       overridesRef.current.delete(ticket.id);
       setTickets(prev);

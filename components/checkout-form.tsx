@@ -7,6 +7,7 @@ import { useActionState, useState } from "react";
 import { placeOrder } from "@/app/r/[restaurantSlug]/checkout/actions";
 import { QrPaymentScanner } from "@/components/admin/qr-payment-scanner";
 import { cartActions, useTableSession } from "@/lib/cart-store";
+import { publishPlacedOrder } from "@/lib/live-order-bus";
 import { computeTotals } from "@/lib/pricing";
 import type { PaymentMethod, PlaceOrderResult, Restaurant } from "@/lib/types";
 import { cn, formatMoney, PAYMENT_LABELS } from "@/lib/utils";
@@ -41,6 +42,7 @@ export function CheckoutForm({ restaurant }: { restaurant: Restaurant }) {
       lines: lines.map((l) => ({ dishId: l.dishId, quantity: l.quantity, selection: l.selection, instructions: l.instructions })),
     });
     if (res.ok) {
+      if (res.order) publishPlacedOrder(res.order);
       cartActions.clear();
       router.push(`/r/${restaurant.slug}/order/${res.orderId}`);
     }
