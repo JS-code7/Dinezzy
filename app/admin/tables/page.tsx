@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/admin/page-header";
 import { TablesWorkspace } from "@/components/admin/tables-workspace";
@@ -15,26 +16,40 @@ import {
 
 export const metadata = { title: "Tables" };
 
-export default async function AdminTablesPage() {
+export default function AdminTablesPage() {
+  return (
+    <>
+      <PageHeader title="Tables" description="Live floor plan, dining sessions and table QR codes." />
+      <Suspense
+        fallback={
+          <p role="status" className="py-12 text-center text-sm text-muted-foreground">
+            Loading floor plan...
+          </p>
+        }
+      >
+        <TablesData />
+      </Suspense>
+    </>
+  );
+}
+
+async function TablesData() {
   await connection();
   const tables = tableStore.listAdminTables(demoRestaurant.slug);
 
   return (
-    <>
-      <PageHeader title="Tables" description="Live floor plan, dining sessions and table QR codes." />
-      <TablesWorkspace
-        initialTables={tables}
-        orders={sampleOrders}
-        now={new Date().toISOString()}
-        actions={{
-          openTable: openTableAction,
-          closeSession: closeSessionAction,
-          markCleaned: markCleanedAction,
-          moveOrder: moveOrderAction,
-          mergeTables: mergeTablesAction,
-          saveTable: saveTableAction,
-        }}
-      />
-    </>
+    <TablesWorkspace
+      initialTables={tables}
+      orders={sampleOrders}
+      now={new Date().toISOString()}
+      actions={{
+        openTable: openTableAction,
+        closeSession: closeSessionAction,
+        markCleaned: markCleanedAction,
+        moveOrder: moveOrderAction,
+        mergeTables: mergeTablesAction,
+        saveTable: saveTableAction,
+      }}
+    />
   );
 }
