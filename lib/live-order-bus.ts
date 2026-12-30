@@ -1,11 +1,12 @@
 "use client";
 
 import type { AdminOrder, AdminOrderStatus, KotStatus, KotTicket } from "@/lib/admin/types";
-import type { Order, OrderStatus } from "@/lib/types";
+import type { Order, OrderIssue, OrderStatus } from "@/lib/types";
 
 const CHANNEL_NAME = "dinezzy-live-orders-v1";
 const ORDERS_KEY = "dinezzy:live-placed-orders:v1";
 const STATUS_KEY = "dinezzy:live-order-statuses:v1";
+const ISSUES_KEY = "dinezzy:live-order-issues:v1";
 
 export interface LiveStatusEvent {
   orderId: string;
@@ -18,7 +19,8 @@ export interface LiveStatusEvent {
 
 type BusMessage =
   | { kind: "placed"; order: Order }
-  | { kind: "status"; event: LiveStatusEvent };
+  | { kind: "status"; event: LiveStatusEvent }
+  | { kind: "issue"; issue: OrderIssue };
 
 const ADMIN_RANK: Record<AdminOrderStatus, number> = {
   new: 0,
@@ -303,6 +305,32 @@ export function applyLiveEventsToCustomerOrder(order: Order): Order {
   return { ...order, status: nextStatus, history: nextHistory };
 }
 
+export function readLiveIssues(): OrderIssue[] {
+  return readJson<OrderIssue[]>(ISSUES_KEY, []);
+}
+
+export function publishLiveIssue(issue: OrderIssue) {
+  const existing = readLiveIssues().filter((i) => i.id !== issue.id);
+  const next = [issue, ...existing].slice(0, 50);
+  writeJson(ISSUES_KEY, next);
+  broadcast({ kind: "issue", issue });
+}
+
+export function mergeIssuesWithLive(serverIssues: OrderIssue[], orderId?: string): OrderIssue[] {
+  const byId = new Map<string, OrderIssue>();
+  for (const iss of serverIssues) {
+    if (!orderId || iss.orderId === orderId) byId.set(iss.id, iss);
+  }
+  for (const local of readLiveIssues()) {
+    if (orderId && local.orderId !== orderId) continue;
+    const existing = byId.get(local.id);
+    if (!existing || local.updatedAt >= existing.updatedAt) {
+      byId.set(local.id, local);
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 export function subscribeLiveOrderBus(onMessage: (msg: BusMessage) => void): () => void {
   if (typeof window === "undefined") return () => {};
   let ch: BroadcastChannel | null = null;
@@ -310,7 +338,7 @@ export function subscribeLiveOrderBus(onMessage: (msg: BusMessage) => void): () 
     try {
       ch = new BroadcastChannel(CHANNEL_NAME);
       ch.onmessage = (e: MessageEvent<BusMessage>) => {
-        if (e.data && (e.data.kind === "placed" || e.data.kind === "status")) {
+        if (e.data && (e.data.kind === "placed" || e.data.kind === "status" || e.data.kind === "issue")) {
           onMessage(e.data);
         }
       };
@@ -330,6 +358,10 @@ export function subscribeLiveOrderBus(onMessage: (msg: BusMessage) => void): () 
         const last = events[events.length - 1];
         if (last) onMessage({ kind: "status", event: last });
       }
+    }
+    if (e.key === ISSUES_KEY && e.newValue) {
+      const list = readLiveIssues();
+      if (list[0]) onMessage({ kind: "issue", issue: list[0] });
     }
   };
 

@@ -24,7 +24,7 @@ async function Tracking({ params }: { params: Promise<{ restaurantSlug: string; 
       />
       <main className="px-5 pb-10 pt-2">
         <OrderTracker initialOrder={order} locale={restaurant.locale} />
-        <OrderIssuePanel orderId={order.id} locale={restaurant.locale} isPreviewSample={order.id === "sample"} />
+        <OrderIssuePanel orderId={order.id} orderNumber={order.orderNumber} tableLabel={order.tableLabel} customerName={order.customerName} locale={restaurant.locale} />
       </main>
     </div>
   );

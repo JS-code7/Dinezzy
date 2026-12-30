@@ -43,17 +43,26 @@ export function useOrderUpdates(initial: Order, subscribe: OrderSubscription = n
       return subscribe(initial.id, (patch) => setOrder((prev) => ({ ...prev, ...patch })));
     }
 
-    // Immediate real-time sync from Admin Orders / Kitchen tabs
+    // Immediate real-time sync from Admin Orders / Kitchen tabs + tab focus resync
+    const syncLocal = () => {
+      setOrder((prev) => applyLiveEventsToCustomerOrder(prev));
+    };
     const unsubscribeBus = subscribeLiveOrderBus((msg) => {
       if (msg.kind === "status" && msg.event.orderId === initial.id) {
-        setOrder((prev) => applyLiveEventsToCustomerOrder(prev));
+        syncLocal();
       }
     });
+    window.addEventListener("focus", syncLocal);
+    document.addEventListener("visibilitychange", syncLocal);
 
     // Server polling for cross-device updates (single local server / Supabase)
     let cancelled = false;
     const poll = async () => {
-      if (document.visibilityState === "hidden" || initial.id === "sample") return;
+      if (document.visibilityState === "hidden") return;
+      if (initial.id === "sample") {
+        syncLocal();
+        return;
+      }
       try {
         const res = await fetch(`/api/demo/orders/${encodeURIComponent(initial.id)}`, { cache: "no-store" });
         if (!res.ok) return;
@@ -70,6 +79,8 @@ export function useOrderUpdates(initial: Order, subscribe: OrderSubscription = n
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      window.removeEventListener("focus", syncLocal);
+      document.removeEventListener("visibilitychange", syncLocal);
       unsubscribeBus();
     };
   }, [initial.id, initial.isSample, subscribe]);

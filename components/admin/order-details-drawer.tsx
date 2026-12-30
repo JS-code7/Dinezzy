@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, CircleAlert, Printer, XCircle } from "lucide-react";
+import { Check, CircleAlert, ExternalLink, Printer, XCircle } from "lucide-react";
 import { useState } from "react";
 import { ORDER_STATUS, ORDER_STATUS_FLOW, PAYMENT_METHOD_LABEL, PAYMENT_STATUS, formatDateTime } from "@/lib/admin/format";
 import type { AdminOrder, AdminOrderStatus } from "@/lib/admin/types";
@@ -52,6 +52,14 @@ export function OrderDetailsDrawer({ order, onClose, onAdvance, onCancel, onPrin
             <Button onClick={() => onPrintKot(order)}>
               <Printer className="size-4" aria-hidden /> Print KOT
             </Button>
+            <Link
+              href={`/r/saffron-and-clay/order/${order.id}/track`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClasses("ghost")}
+            >
+              <ExternalLink className="size-4" aria-hidden /> Guest tracker
+            </Link>
             {order.paymentStatus !== "paid" && order.status !== "cancelled" ? (
               <Link href="/admin/billing" className={buttonClasses("secondary")}>
                 Go to billing

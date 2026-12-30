@@ -6,7 +6,7 @@ import type { AdminOrder, AdminOrderStatus, KotStatus, KotTicket, RecordPaymentI
 import { demoRestaurant } from "@/lib/data/demo-data";
 import { operationsStore } from "@/lib/data/operations-store";
 import { requireStaffAccess } from "@/lib/staff-auth";
-import type { OrderIssueStatus } from "@/lib/types";
+import type { OrderIssue, OrderIssueStatus } from "@/lib/types";
 import type { Permission } from "@/services/rbac";
 
 function revalidateAll(orderId?: string) {
@@ -102,6 +102,7 @@ export async function updateOrderIssueAction(
   issueId: string,
   status: OrderIssueStatus,
   resolutionNote?: string,
+  snapshot?: OrderIssue,
 ): Promise<ActionOutcome> {
   const auth = await authorize("orders:write");
   if (!("actor" in auth)) return auth;
@@ -111,6 +112,7 @@ export async function updateOrderIssueAction(
       status,
       resolutionNote,
       by: auth.actor,
+      snapshot,
     });
     revalidateAll(updated.orderId);
     return { ok: true };

@@ -220,14 +220,15 @@ export const operationsStore = {
 
   reportOrderIssue(input: { orderId: string; category: OrderIssueCategory; message: string }): OrderIssue {
     const order = state.orders.find((o) => o.id === input.orderId);
-    if (!order) throw new Error("Order not found.");
+    const isSample = input.orderId === sampleOrder.id;
+    if (!order && !isSample) throw new Error("Order not found.");
     const at = nowIso();
     const issue: OrderIssue = {
       id: `iss_${randomBytes(5).toString("hex")}`,
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      tableLabel: order.tableLabel,
-      customerName: order.customerName ?? "Guest",
+      orderId: order?.id ?? sampleOrder.id,
+      orderNumber: order?.orderNumber ?? sampleOrder.orderNumber,
+      tableLabel: order?.tableLabel ?? sampleOrder.tableLabel,
+      customerName: order?.customerName ?? sampleOrder.customerName,
       category: input.category,
       message: input.message.trim(),
       status: "open",
@@ -237,9 +238,9 @@ export const operationsStore = {
     state.issues.unshift(issue);
     prependNotification({
       kind: "order",
-      title: `Issue reported · ${order.orderNumber}`,
-      body: `Table ${order.tableLabel} · ${input.category.replace("-", " ")}: ${issue.message.slice(0, 70)}`,
-      href: `/admin/orders?order=${order.id}`,
+      title: `Issue reported · ${issue.orderNumber}`,
+      body: `Table ${issue.tableLabel} · ${input.category.replace("-", " ")}: ${issue.message.slice(0, 70)}`,
+      href: `/admin/orders?order=${issue.orderId}`,
     });
     return structuredClone(issue);
   },
@@ -249,8 +250,13 @@ export const operationsStore = {
     status: OrderIssueStatus;
     resolutionNote?: string;
     by?: string;
+    snapshot?: OrderIssue;
   }): OrderIssue {
-    const issue = state.issues.find((i) => i.id === input.issueId);
+    let issue = state.issues.find((i) => i.id === input.issueId);
+    if (!issue && input.snapshot) {
+      issue = structuredClone(input.snapshot);
+      state.issues.unshift(issue);
+    }
     if (!issue) throw new Error("Issue not found.");
     issue.status = input.status;
     if (typeof input.resolutionNote === "string" && input.resolutionNote.trim().length > 0) {

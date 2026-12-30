@@ -4,6 +4,7 @@ import { CheckCircle2, Clock3, MessageSquareWarning } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatDateTime } from "@/lib/admin/format";
 import type { ActionOutcome } from "@/lib/admin/handlers";
+import { mergeIssuesWithLive, publishLiveIssue, subscribeLiveOrderBus } from "@/lib/live-order-bus";
 import type { OrderIssue, OrderIssueStatus } from "@/lib/types";
 import { Button } from "./button";
 import { inputClass } from "./fields";
@@ -28,7 +29,12 @@ const STATUS_BADGE: Record<OrderIssueStatus, { label: string; tone: "danger" | "
 
 interface OrderIssuesPanelProps {
   initialIssues: OrderIssue[];
-  onUpdateIssue: (issueId: string, status: OrderIssueStatus, resolutionNote?: string) => Promise<ActionOutcome>;
+  onUpdateIssue: (
+    issueId: string,
+    status: OrderIssueStatus,
+    resolutionNote?: string,
+    snapshot?: OrderIssue,
+  ) => Promise<ActionOutcome>;
 }
 
 export function OrderIssuesPanel({ initialIssues, onUpdateIssue }: OrderIssuesPanelProps) {
@@ -38,7 +44,11 @@ export function OrderIssuesPanel({ initialIssues, onUpdateIssue }: OrderIssuesPa
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
-    setIssues(initialIssues);
+    const sync = () => setIssues(mergeIssuesWithLive(initialIssues));
+    sync();
+    return subscribeLiveOrderBus((msg) => {
+      if (msg.kind === "issue") sync();
+    });
   }, [initialIssues]);
 
   const openCount = issues.filter((i) => i.status !== "resolved").length;
@@ -46,19 +56,22 @@ export function OrderIssuesPanel({ initialIssues, onUpdateIssue }: OrderIssuesPa
   async function applyUpdate(issue: OrderIssue, status: OrderIssueStatus) {
     setBusyId(issue.id);
     const note = (notes[issue.id] ?? issue.resolutionNote ?? "").trim();
-    const res = await onUpdateIssue(issue.id, status, note || undefined);
+    const updatedIssue: OrderIssue = {
+      ...issue,
+      status,
+      resolutionNote: note || issue.resolutionNote,
+      resolvedBy: issue.resolvedBy ?? "Staff",
+      updatedAt: new Date().toISOString(),
+    };
+    publishLiveIssue(updatedIssue);
+    setIssues((list) => mergeIssuesWithLive([updatedIssue, ...list.filter((x) => x.id !== issue.id)]));
+
+    const res = await onUpdateIssue(issue.id, status, note || undefined, issue);
     setBusyId(null);
     if (!res.ok) {
       notify(res.message);
       return;
     }
-    setIssues((list) =>
-      list.map((x) =>
-        x.id === issue.id
-          ? { ...x, status, resolutionNote: note || x.resolutionNote, updatedAt: new Date().toISOString() }
-          : x,
-      ),
-    );
     notify(
       status === "resolved"
         ? `Issue on ${issue.orderNumber} marked resolved — guest notified live.`
