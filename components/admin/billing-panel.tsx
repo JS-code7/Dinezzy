@@ -15,6 +15,7 @@ import { Field, Segmented, inputClass } from "./fields";
 import { InvoicePreview } from "./invoice-preview";
 import { Modal } from "./modal";
 import { Card, EmptyRow } from "./page-header";
+import { QrPaymentScanner } from "./qr-payment-scanner";
 import { StatusBadge } from "./status-badge";
 import { useToast } from "./toast";
 
@@ -457,8 +458,18 @@ export function BillingPanel({ tables, orders: initialOrders, invoices, taxes, r
               <dd className="font-serif text-2xl tabular-nums">{formatMoney(totals.total)}</dd>
             </div>
           </dl>
+          {method === "upi" && dialog === "confirm" ? (
+            <QrPaymentScanner
+              autoStart
+              label="Scan UPI / QR payment receipt"
+              onDetected={(ref) => {
+                setReference(ref);
+                setPaymentError(null);
+              }}
+            />
+          ) : null}
           {REFERENCE_REQUIRED.includes(method) ? (
-            <Field label={`${PAYMENT_METHOD_LABEL[method]} transaction reference`} htmlFor="pay-ref" hint="From the customer's receipt or your bank statement.">
+            <Field label={`${PAYMENT_METHOD_LABEL[method]} transaction reference`} htmlFor="pay-ref" hint="Auto-filled when you scan a QR, or enter from the customer's receipt / bank statement.">
               <input id="pay-ref" value={reference} onChange={(e) => setReference(e.target.value)} className={inputClass} />
             </Field>
           ) : null}

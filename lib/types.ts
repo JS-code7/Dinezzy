@@ -232,3 +232,28 @@ export interface PlaceOrderInput {
 export type PlaceOrderResult =
   | { ok: true; orderId: string }
   | { ok: false; code: "validation" | "ordering-unavailable" | "unknown"; message: string };
+
+export type OrderIssueCategory =
+  | "wrong-item"
+  | "missing-item"
+  | "delay"
+  | "quality"
+  | "allergy"
+  | "other";
+
+export type OrderIssueStatus = "open" | "in-progress" | "resolved";
+
+export interface OrderIssue {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  tableLabel: string;
+  customerName: string;
+  category: OrderIssueCategory;
+  message: string;
+  status: OrderIssueStatus;
+  resolutionNote?: string;
+  resolvedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}

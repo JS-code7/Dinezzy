@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { cancelOrderAction, updateOrderStatusAction } from "@/app/admin/actions";
+import { cancelOrderAction, updateOrderIssueAction, updateOrderStatusAction } from "@/app/admin/actions";
+import { OrderIssuesPanel } from "@/components/admin/order-issues-panel";
 import { OrdersWorkspace } from "@/components/admin/orders-workspace";
 import { PageHeader, SampleDataNotice } from "@/components/admin/page-header";
 import { operationsStore } from "@/lib/data/operations-store";
@@ -13,15 +14,21 @@ async function Orders({ searchParams }: { searchParams: PageProps<"/admin/orders
   const table = typeof params.table === "string" ? params.table : undefined;
   const order = typeof params.order === "string" ? params.order : undefined;
   return (
-    <OrdersWorkspace
-      initialOrders={operationsStore.listOrders()}
-      initialTable={table}
-      initialOrderId={order}
-      actions={{
-        updateStatus: updateOrderStatusAction,
-        cancelOrder: cancelOrderAction,
-      }}
-    />
+    <div className="flex flex-col gap-6">
+      <OrdersWorkspace
+        initialOrders={operationsStore.listOrders()}
+        initialTable={table}
+        initialOrderId={order}
+        actions={{
+          updateStatus: updateOrderStatusAction,
+          cancelOrder: cancelOrderAction,
+        }}
+      />
+      <OrderIssuesPanel
+        initialIssues={operationsStore.listIssues()}
+        onUpdateIssue={updateOrderIssueAction}
+      />
+    </div>
   );
 }
 

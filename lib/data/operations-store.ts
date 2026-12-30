@@ -21,7 +21,7 @@ import type {
   RecordPaymentInput,
   SeriesPoint,
 } from "@/lib/admin/types";
-import type { Order, OrderStatus, TableSession } from "@/lib/types";
+import type { Order, OrderIssue, OrderIssueCategory, OrderIssueStatus, OrderStatus, TableSession } from "@/lib/types";
 import { demoMenu, demoRestaurant, sampleOrder } from "./demo-data";
 import { tableStore } from "./table-store";
 
@@ -40,6 +40,7 @@ interface OperationsState {
   tickets: KotTicket[];
   invoices: InvoiceRecord[];
   notifications: AdminNotification[];
+  issues: OrderIssue[];
   nextOrderSeq: number;
   nextKotSeq: number;
   nextInvoiceSeq: number;
@@ -77,6 +78,7 @@ function seed(): OperationsState {
     tickets,
     invoices,
     notifications,
+    issues: [],
     nextOrderSeq: 1049,
     nextKotSeq: 232,
     nextInvoiceSeq: 415,
@@ -85,6 +87,7 @@ function seed(): OperationsState {
 
 const globalOps = globalThis as unknown as { __mynuOperationsStore?: OperationsState };
 const state = (globalOps.__mynuOperationsStore ??= seed());
+if (!Array.isArray(state.issues)) state.issues = [];
 
 const nowIso = () => new Date().toISOString();
 
@@ -203,6 +206,59 @@ export const operationsStore = {
 
   listNotifications(): AdminNotification[] {
     return structuredClone(state.notifications);
+  },
+
+  listIssues(): OrderIssue[] {
+    return structuredClone(state.issues).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  listIssuesForOrder(orderId: string): OrderIssue[] {
+    return structuredClone(state.issues.filter((i) => i.orderId === orderId)).sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    );
+  },
+
+  reportOrderIssue(input: { orderId: string; category: OrderIssueCategory; message: string }): OrderIssue {
+    const order = state.orders.find((o) => o.id === input.orderId);
+    if (!order) throw new Error("Order not found.");
+    const at = nowIso();
+    const issue: OrderIssue = {
+      id: `iss_${randomBytes(5).toString("hex")}`,
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      tableLabel: order.tableLabel,
+      customerName: order.customerName ?? "Guest",
+      category: input.category,
+      message: input.message.trim(),
+      status: "open",
+      createdAt: at,
+      updatedAt: at,
+    };
+    state.issues.unshift(issue);
+    prependNotification({
+      kind: "order",
+      title: `Issue reported · ${order.orderNumber}`,
+      body: `Table ${order.tableLabel} · ${input.category.replace("-", " ")}: ${issue.message.slice(0, 70)}`,
+      href: `/admin/orders?order=${order.id}`,
+    });
+    return structuredClone(issue);
+  },
+
+  updateOrderIssue(input: {
+    issueId: string;
+    status: OrderIssueStatus;
+    resolutionNote?: string;
+    by?: string;
+  }): OrderIssue {
+    const issue = state.issues.find((i) => i.id === input.issueId);
+    if (!issue) throw new Error("Issue not found.");
+    issue.status = input.status;
+    if (typeof input.resolutionNote === "string" && input.resolutionNote.trim().length > 0) {
+      issue.resolutionNote = input.resolutionNote.trim().slice(0, 400);
+    }
+    if (input.by) issue.resolvedBy = input.by;
+    issue.updatedAt = nowIso();
+    return structuredClone(issue);
   },
 
   getAdminOrder(orderId: string): AdminOrder | null {

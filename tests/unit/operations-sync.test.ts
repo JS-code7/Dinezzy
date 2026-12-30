@@ -102,4 +102,34 @@ describe("Customer ↔ Admin ↔ Kitchen ↔ Billing live sync", () => {
       }),
     ).toThrow(/already settled|No unpaid orders/i);
   });
+
+  it("syncs customer order issue reports with admin resolution notes", () => {
+    const firstOrder = operationsStore.listOrders()[0]!;
+    const reported = operationsStore.reportOrderIssue({
+      orderId: firstOrder.id,
+      category: "delay",
+      message: "Food has been delayed by 15 minutes.",
+    });
+    expect(reported.status).toBe("open");
+    expect(operationsStore.listIssuesForOrder(firstOrder.id).some((i) => i.id === reported.id)).toBe(true);
+    expect(operationsStore.listNotifications().some((n) => n.title.includes(firstOrder.orderNumber))).toBe(true);
+
+    operationsStore.updateOrderIssue({
+      issueId: reported.id,
+      status: "in-progress",
+      resolutionNote: "Checking with kitchen line now.",
+      by: "Meera Kapoor (owner)",
+    });
+    expect(operationsStore.listIssuesForOrder(firstOrder.id)[0]?.status).toBe("in-progress");
+
+    const resolved = operationsStore.updateOrderIssue({
+      issueId: reported.id,
+      status: "resolved",
+      resolutionNote: "Fresh hot plate delivered to your table.",
+      by: "Meera Kapoor (owner)",
+    });
+    expect(resolved.status).toBe("resolved");
+    expect(resolved.resolutionNote).toContain("Fresh hot plate");
+    expect(operationsStore.listIssuesForOrder(firstOrder.id)[0]?.status).toBe("resolved");
+  });
 });

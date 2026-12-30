@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { OrderIssuePanel } from "@/components/order-issue-panel";
 import { OrderTracker } from "@/components/order-tracker";
 import { RestaurantHeader } from "@/components/restaurant-header";
 import { LoadingState } from "@/components/states";
@@ -23,6 +24,7 @@ async function Tracking({ params }: { params: Promise<{ restaurantSlug: string; 
       />
       <main className="px-5 pb-10 pt-2">
         <OrderTracker initialOrder={order} locale={restaurant.locale} />
+        <OrderIssuePanel orderId={order.id} locale={restaurant.locale} isPreviewSample={order.id === "sample"} />
       </main>
     </div>
   );

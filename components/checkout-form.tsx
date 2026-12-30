@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Banknote, Loader2, QrCode, Store } from "lucide-react";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { placeOrder } from "@/app/r/[restaurantSlug]/checkout/actions";
+import { QrPaymentScanner } from "@/components/admin/qr-payment-scanner";
 import { cartActions, useTableSession } from "@/lib/cart-store";
 import { computeTotals } from "@/lib/pricing";
 import type { PaymentMethod, PlaceOrderResult, Restaurant } from "@/lib/types";
@@ -26,6 +27,8 @@ export function CheckoutForm({ restaurant }: { restaurant: Restaurant }) {
   const { table, restaurantSlug, lines, subtotal, itemCount } = useTableSession();
   const { taxLines, total } = computeTotals(subtotal, restaurant.taxes);
   const money = (n: number) => formatMoney(n, restaurant.currency, restaurant.locale);
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(restaurant.acceptedPaymentMethods[0] ?? "pay-at-counter");
+  const [upiScanRef, setUpiScanRef] = useState("");
 
   const [result, formAction, pending] = useActionState<PlaceOrderResult | null, FormData>(async (_prev, fd) => {
     const res = await placeOrder({
@@ -33,7 +36,7 @@ export function CheckoutForm({ restaurant }: { restaurant: Restaurant }) {
       tableToken: table?.token ?? "",
       customerName: String(fd.get("name") ?? ""),
       email: String(fd.get("email") ?? "") || undefined,
-      notes: String(fd.get("notes") ?? "") || undefined,
+      notes: [String(fd.get("notes") ?? "").trim(), upiScanRef ? `UPI ref: ${upiScanRef}` : ""].filter(Boolean).join(" | ") || undefined,
       paymentMethod: String(fd.get("payment") ?? "") as PaymentMethod,
       lines: lines.map((l) => ({ dishId: l.dishId, quantity: l.quantity, selection: l.selection, instructions: l.instructions })),
     });
@@ -90,14 +93,22 @@ export function CheckoutForm({ restaurant }: { restaurant: Restaurant }) {
 
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-4 font-serif text-2xl text-foreground">How would you like to pay?</legend>
-          {restaurant.acceptedPaymentMethods.map((method, i) => {
+          {restaurant.acceptedPaymentMethods.map((method) => {
             const Icon = PAYMENT_ICONS[method];
             return (
               <label
                 key={method}
                 className="flex min-h-16 cursor-pointer items-center gap-4 rounded-lg bg-soft-white p-4 ring-1 ring-border transition has-[:checked]:ring-2 has-[:checked]:ring-primary has-[:focus-visible]:ring-ring"
               >
-                <input type="radio" name="payment" value={method} defaultChecked={i === 0} required className="size-5 accent-[var(--cocoa)]" />
+                <input
+                  type="radio"
+                  name="payment"
+                  value={method}
+                  checked={selectedMethod === method}
+                  onChange={() => setSelectedMethod(method)}
+                  required
+                  className="size-5 accent-[var(--cocoa)]"
+                />
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blush/50 text-cocoa">
                   <Icon className="size-5" aria-hidden />
                 </span>
@@ -108,7 +119,21 @@ export function CheckoutForm({ restaurant }: { restaurant: Restaurant }) {
               </label>
             );
           })}
-          <p className="text-sm leading-relaxed text-muted-foreground">No payment is taken on this page.</p>
+          {selectedMethod === "upi" ? (
+            <div className="flex flex-col gap-2">
+              <QrPaymentScanner
+                autoStart
+                label="Scan restaurant UPI QR code"
+                onDetected={(ref) => setUpiScanRef(ref)}
+              />
+              {upiScanRef ? (
+                <p className="rounded-lg bg-sage/15 px-3 py-2 text-xs text-foreground">
+                  Scanned UPI reference: <strong>{upiScanRef}</strong>. Show your payment receipt to staff for verification.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          <p className="text-sm leading-relaxed text-muted-foreground">No payment is taken automatically on this page.</p>
         </fieldset>
       </div>
 
