@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import type { Dish, Menu, Order, OrderStatus, Restaurant, TableSession } from "../types";
 import { demoMenu, demoRestaurant } from "./demo-data";
 import { operationsStore } from "./operations-store";
+import { readOrderFromCookie } from "./signed-demo-state";
 import { tableStore } from "./table-store";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -47,7 +48,7 @@ const demoRepository: CustomerRepository = {
     return slug === demoRestaurant.slug ? demoMenu : null;
   },
   async getOrder(slug, orderId) {
-    return operationsStore.getCustomerOrder(slug, orderId);
+    return operationsStore.getCustomerOrder(slug, orderId) ?? (await readOrderFromCookie(slug, orderId));
   },
   async createOrder(order, tableToken) {
     const session = tableStore.resolve(tableToken)?.session;

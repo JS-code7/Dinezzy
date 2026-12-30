@@ -20,6 +20,14 @@ interface KitchenBoardProps {
   actions?: KitchenActions;
 }
 
+const KOT_RANK: Record<KotStatus, number> = {
+  new: 0,
+  accepted: 1,
+  preparing: 2,
+  ready: 3,
+  served: 4,
+};
+
 const COLUMNS: { key: "new" | "preparing" | "ready"; title: string; statuses: KotStatus[]; icon: typeof ChefHat; accent: string; empty: string }[] = [
   { key: "new", title: "New orders", statuses: ["new", "accepted"], icon: BellRing, accent: "bg-cocoa text-soft-white", empty: "No new tickets. Waiting for orders." },
   { key: "preparing", title: "Preparing", statuses: ["preparing"], icon: ChefHat, accent: "bg-honey text-ink", empty: "Nothing on the line right now." },
@@ -50,15 +58,26 @@ function playChime() {
 }
 
 export function KitchenBoard({ initialTickets, now: nowProp = SAMPLE_NOW, liveClock = false, actions = {} }: KitchenBoardProps) {
-  useAutoRefresh(4000);
+  useAutoRefresh(15000);
   const { notify } = useToast();
   const [tickets, setTickets] = useState(initialTickets);
   const [now, setNow] = useState(nowProp);
   const [sound, setSound] = useState(false);
   const knownIds = useRef(new Set(initialTickets.map((t) => t.id)));
+  const overridesRef = useRef(new Map<string, KotTicket>());
 
   useEffect(() => {
-    setTickets(initialTickets);
+    setTickets(
+      initialTickets.map((incoming) => {
+        const local = overridesRef.current.get(incoming.id);
+        if (!local) return incoming;
+        if (KOT_RANK[incoming.status] >= KOT_RANK[local.status]) {
+          overridesRef.current.delete(incoming.id);
+          return incoming;
+        }
+        return local;
+      }),
+    );
   }, [initialTickets]);
 
   useEffect(() => {
@@ -76,19 +95,20 @@ export function KitchenBoard({ initialTickets, now: nowProp = SAMPLE_NOW, liveCl
 
   const move = async (ticket: KotTicket, status: KotStatus) => {
     const prev = tickets;
-    setTickets((list) =>
-      list.map((t) =>
-        t.id === ticket.id
-          ? { ...t, status, items: status === "ready" ? t.items.map((i) => ({ ...i, ready: true })) : t.items }
-          : t,
-      ),
-    );
+    const updated: KotTicket = {
+      ...ticket,
+      status,
+      items: status === "ready" ? ticket.items.map((i) => ({ ...i, ready: true })) : ticket.items,
+    };
+    overridesRef.current.set(ticket.id, updated);
+    setTickets((list) => list.map((t) => (t.id === ticket.id ? updated : t)));
     if (!actions.updateTicketStatus) {
       notify(UNSAVED_NOTICE);
       return;
     }
     const res = await actions.updateTicketStatus(ticket.id, status);
     if (res && !res.ok) {
+      overridesRef.current.delete(ticket.id);
       setTickets(prev);
       notify(res.message);
       return;

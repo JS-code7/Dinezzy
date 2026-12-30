@@ -1,7 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { ORDER_STATUS } from "@/lib/admin/format";
 import type { OrderActions } from "@/lib/admin/handlers";
@@ -14,6 +14,15 @@ import { UNSAVED_NOTICE, useToast } from "./toast";
 
 type Filter = "all" | AdminOrderStatus;
 const FILTERS: Filter[] = ["all", "new", "accepted", "preparing", "ready", "served", "completed", "cancelled"];
+const STATUS_RANK: Record<AdminOrderStatus, number> = {
+  new: 0,
+  accepted: 1,
+  preparing: 2,
+  ready: 3,
+  served: 4,
+  completed: 5,
+  cancelled: 6,
+};
 
 interface OrdersWorkspaceProps {
   initialOrders: AdminOrder[];
@@ -23,15 +32,26 @@ interface OrdersWorkspaceProps {
 }
 
 export function OrdersWorkspace({ initialOrders, initialTable, initialOrderId, actions = {} }: OrdersWorkspaceProps) {
-  useAutoRefresh(4000);
+  useAutoRefresh(15000);
   const { notify } = useToast();
   const [orders, setOrders] = useState(initialOrders);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState(initialTable ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(initialOrderId ?? null);
+  const overridesRef = useRef(new Map<string, AdminOrder>());
 
   useEffect(() => {
-    setOrders(initialOrders);
+    setOrders(
+      initialOrders.map((incoming) => {
+        const local = overridesRef.current.get(incoming.id);
+        if (!local) return incoming;
+        if (STATUS_RANK[incoming.status] >= STATUS_RANK[local.status]) {
+          overridesRef.current.delete(incoming.id);
+          return incoming;
+        }
+        return local;
+      }),
+    );
   }, [initialOrders]);
 
   const counts = useMemo(() => {
@@ -59,15 +79,20 @@ export function OrdersWorkspace({ initialOrders, initialTable, initialOrderId, a
 
   const setStatus = async (order: AdminOrder, status: AdminOrderStatus) => {
     const prev = orders;
-    setOrders((list) =>
-      list.map((o) => (o.id === order.id ? { ...o, status, history: [...o.history, { status, at: new Date().toISOString(), by: "You" }] } : o)),
-    );
+    const updated: AdminOrder = {
+      ...order,
+      status,
+      history: [...order.history, { status, at: new Date().toISOString(), by: "Staff" }],
+    };
+    overridesRef.current.set(order.id, updated);
+    setOrders((list) => list.map((o) => (o.id === order.id ? updated : o)));
     if (!actions.updateStatus) {
       notify(UNSAVED_NOTICE);
       return;
     }
     const res = await actions.updateStatus(order.id, status);
     if (res && !res.ok) {
+      overridesRef.current.delete(order.id);
       setOrders(prev);
       notify(res.message);
       return;
@@ -128,19 +153,21 @@ export function OrdersWorkspace({ initialOrders, initialTable, initialOrderId, a
         }}
         onCancel={async (order, reason) => {
           const prev = orders;
-          setOrders((list) =>
-            list.map((o) =>
-              o.id === order.id
-                ? { ...o, status: "cancelled", note: reason ? `Cancelled: ${reason}` : o.note, history: [...o.history, { status: "cancelled", at: new Date().toISOString(), by: "You" }] }
-                : o,
-            ),
-          );
+          const cancelled: AdminOrder = {
+            ...order,
+            status: "cancelled",
+            note: reason ? `Cancelled: ${reason}` : order.note,
+            history: [...order.history, { status: "cancelled", at: new Date().toISOString(), by: "Staff" }],
+          };
+          overridesRef.current.set(order.id, cancelled);
+          setOrders((list) => list.map((o) => (o.id === order.id ? cancelled : o)));
           if (!actions.cancelOrder) {
             notify(UNSAVED_NOTICE);
             return;
           }
           const res = await actions.cancelOrder(order.id, reason);
           if (res && !res.ok) {
+            overridesRef.current.delete(order.id);
             setOrders(prev);
             notify(res.message);
             return;

@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 
 import { demoRestaurant } from "@/lib/data/demo-data";
 import { operationsStore } from "@/lib/data/operations-store";
+import { signTableTokenPayload, verifyTableTokenPayload } from "@/lib/data/signed-demo-state";
 import { tableStore } from "@/lib/data/table-store";
 
 describe("Customer ↔ Admin ↔ Kitchen ↔ Billing live sync", () => {
@@ -131,5 +132,22 @@ describe("Customer ↔ Admin ↔ Kitchen ↔ Billing live sync", () => {
     expect(resolved.status).toBe("resolved");
     expect(resolved.resolutionNote).toContain("Fresh hot plate");
     expect(operationsStore.listIssuesForOrder(firstOrder.id)[0]?.status).toBe("resolved");
+  });
+
+  it("verifies signed cross-lambda table session tokens and rejects tampered tokens", () => {
+    const token = signTableTokenPayload({
+      r: demoRestaurant.slug,
+      t: "tbl_01",
+      l: "T-01",
+      g: 2,
+      z: "Window",
+      c: 2,
+      i: Math.floor(Date.now() / 1000),
+    });
+    const decoded = verifyTableTokenPayload(token);
+    expect(decoded?.l).toBe("T-01");
+    expect(decoded?.g).toBe(2);
+    expect(tableStore.resolve(token)?.session.status).toBe("active");
+    expect(verifyTableTokenPayload(`${token}x`)).toBeNull();
   });
 });

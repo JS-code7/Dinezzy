@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { OrderingUnavailableError, repository } from "@/lib/data/repository";
+import { operationsStore } from "@/lib/data/operations-store";
+import { saveOrderToCookie } from "@/lib/data/signed-demo-state";
 import { computeTotals, selectionLabels, unitPriceFor, validateSelection } from "@/lib/pricing";
 import type { OrderLine, PaymentMethod, PlaceOrderInput, PlaceOrderResult } from "@/lib/types";
 
@@ -26,7 +28,7 @@ export async function placeOrder(raw: unknown): Promise<PlaceOrderResult> {
   if (typeof raw !== "object" || raw === null) return fail("Invalid order.");
   const input = raw as Partial<PlaceOrderInput>;
 
-  if (!isString(input.restaurantSlug, 80) || !isString(input.tableToken, 120)) return fail("Invalid table.");
+  if (!isString(input.restaurantSlug, 80) || !isString(input.tableToken, 320)) return fail("Invalid table.");
   const customerName = isString(input.customerName, 60) ? input.customerName.trim() : "";
   if (customerName.length < 1) return fail("Please tell us your name.");
   const email = isString(input.email, 120) ? input.email.trim() : "";
@@ -108,6 +110,9 @@ export async function placeOrder(raw: unknown): Promise<PlaceOrderResult> {
       },
       session.token,
     );
+    // Persist signed copy in HttpOnly cookie so confirmation & tracking never 404 across Vercel lambdas
+    const saved = operationsStore.getCustomerOrder(restaurant.slug, orderId);
+    if (saved?.isSample) await saveOrderToCookie(saved);
     revalidatePath("/admin");
     revalidatePath("/admin/orders");
     revalidatePath("/admin/kitchen");

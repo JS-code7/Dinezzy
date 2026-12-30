@@ -5,6 +5,7 @@ import { SAMPLE_NOW, sampleTables } from "@/lib/admin/fixtures/operations";
 import type { AdminTable, TableInput } from "@/lib/admin/types";
 import type { PublicTable, TableSession, TableSessionSource, TableSessionStatus } from "@/lib/types";
 import { demoRestaurant, demoTableSessions } from "./demo-data";
+import { signTableTokenPayload, verifyTableTokenPayload } from "./signed-demo-state";
 
 /**
  * The one table + session source of truth shared by the customer entry flow,
@@ -239,7 +240,16 @@ export const tableStore = {
       throw new TableAllocationError("table-unavailable", `Table ${table.label} was just taken. Please choose another table.`);
     }
     validateGuests(input.guestCount, table.capacity);
-    const record = openSession(table, input.guestCount, "customer-app");
+    const signedToken = signTableTokenPayload({
+      r: table.restaurantSlug,
+      t: table.id,
+      l: table.label,
+      g: input.guestCount,
+      z: table.zone,
+      c: table.capacity,
+      i: Math.floor(Date.now() / 1000),
+    });
+    const record = openSession(table, input.guestCount, "customer-app", signedToken);
     if (input.requestId) store.requestIndex.set(input.requestId, record.id);
     return toSession(record, table);
   },
@@ -286,7 +296,30 @@ export const tableStore = {
     }
 
     const legacy = demoTableSessions.find((s) => s.token === token);
-    return legacy ? { session: { ...legacy, status: "active", kind: "legacy" }, active: true } : null;
+    if (legacy) return { session: { ...legacy, status: "active", kind: "legacy" }, active: true };
+
+    // Cross-lambda Vercel serverless fallback: verify HMAC-signed session token
+    const signed = verifyTableTokenPayload(token);
+    if (signed) {
+      return {
+        session: {
+          token,
+          restaurantSlug: signed.r,
+          tableId: signed.t,
+          tableLabel: signed.l,
+          guestCount: signed.g,
+          zone: signed.z,
+          capacity: signed.c,
+          status: "active",
+          source: "customer-app",
+          createdAt: new Date(signed.i * 1000).toISOString(),
+          kind: "session",
+        },
+        active: true,
+      };
+    }
+
+    return null;
   },
 
   /** QR entry: the table is fixed by the code; only the party size is chosen. */
