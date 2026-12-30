@@ -126,7 +126,6 @@ function GlobalSearch({ allowedHrefs }: { allowedHrefs?: string[] }) {
 }
 
 function ProfileMenu({ user, allowedHrefs }: { user: AdminHeaderProps["user"]; allowedHrefs?: string[] }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -140,8 +139,7 @@ function ProfileMenu({ user, allowedHrefs }: { user: AdminHeaderProps["user"]; a
       await fetch("/api/auth/staff/logout", { method: "POST" });
     } finally {
       setOpen(false);
-      router.replace("/login");
-      router.refresh();
+      window.location.assign("/login");
     }
   }
 

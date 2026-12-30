@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { ADMIN_NAV } from "@/lib/admin/nav";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -127,12 +127,19 @@ export function safeNextAdminPath(nextPath: string | null | undefined, role: Mem
   return defaultLandingForRole(role);
 }
 
-const globalSecret = globalThis as unknown as { __mynuStaffSessionSecret?: string };
 function getSessionSecret(): string {
   if (process.env.STAFF_SESSION_SECRET && process.env.STAFF_SESSION_SECRET.length >= 16) {
     return process.env.STAFF_SESSION_SECRET;
   }
-  return (globalSecret.__mynuStaffSessionSecret ??= randomBytes(32).toString("hex"));
+  // Stable server-only HMAC key so signed HttpOnly sessions remain valid across
+  // Vercel serverless instances and server restarts when STAFF_SESSION_SECRET is unset.
+  // Set STAFF_SESSION_SECRET in Vercel/local env vars to override in production.
+  const seed = [
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "dinezzy-local",
+    process.env.VERCEL_GIT_REPO_ID ?? "mynu-dinezzy",
+    DEMO_ACCOUNTS[0]!.passwordHash,
+  ].join(":");
+  return createHash("sha256").update(seed).digest("hex");
 }
 
 function signPayload(payloadB64: string): string {

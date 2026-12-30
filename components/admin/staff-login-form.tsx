@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2, Lock } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
@@ -14,7 +13,6 @@ interface StaffLoginFormProps {
 }
 
 export function StaffLoginForm({ restaurantName, logoUrl, nextPath, demoMode }: StaffLoginFormProps) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -38,8 +36,7 @@ export function StaffLoginForm({ restaurantName, logoUrl, nextPath, demoMode }: 
         setPending(false);
         return;
       }
-      router.replace(json.redirectTo ?? "/admin");
-      router.refresh();
+      window.location.assign(json.redirectTo ?? "/admin");
     } catch {
       setError("Could not reach the authentication server. Please try again.");
       setPending(false);

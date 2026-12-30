@@ -37,7 +37,7 @@ export function useOrderUpdates(initial: Order, subscribe: OrderSubscription = n
       }
     };
 
-    const timer = window.setInterval(() => void poll(), 4000);
+    const timer = window.setInterval(() => void poll(), 6000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);

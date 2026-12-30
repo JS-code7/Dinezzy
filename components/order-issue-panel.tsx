@@ -51,7 +51,7 @@ export function OrderIssuePanel({ orderId, locale, isPreviewSample = false }: Or
     if (isPreviewSample) return;
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") void loadIssues();
-    }, 4000);
+    }, 8000);
     return () => window.clearInterval(id);
   }, [loadIssues, isPreviewSample]);
 
