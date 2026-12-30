@@ -4,16 +4,11 @@ import { revalidatePath } from "next/cache";
 import type { ActionOutcome } from "@/lib/admin/handlers";
 import type { TableInput, TableShape } from "@/lib/admin/types";
 import { TableAllocationError, tableStore } from "@/lib/data/table-store";
+import { requireStaffAccess } from "@/lib/staff-auth";
 
-/**
- * The admin area has no staff sign-in yet, so staff mutations are refused on
- * production deployments rather than letting anyone on the internet close or
- * move a diner's table. Replace this with the real staff session check.
- */
-function assertStaff(): ActionOutcome | null {
-  if (process.env.VERCEL_ENV === "production") {
-    return { ok: false, message: "Staff sign-in is required to change tables." };
-  }
+async function assertStaff(): Promise<ActionOutcome | null> {
+  const access = await requireStaffAccess("tables:write");
+  if (!access.ok) return { ok: false, message: access.message };
   return null;
 }
 
@@ -52,7 +47,7 @@ function tableInputOf(raw: unknown): TableInput {
 }
 
 async function run(fn: () => void): Promise<ActionOutcome> {
-  const denied = assertStaff();
+  const denied = await assertStaff();
   if (denied) return denied;
   try {
     fn();

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronRight, Menu, Search, Settings, UserRound } from "lucide-react";
+import { ChevronRight, LogOut, Menu, Search, Settings, UserRound } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ADMIN_NAV } from "@/lib/admin/nav";
 import type { AdminNotification } from "@/lib/admin/types";
@@ -12,6 +12,7 @@ import { NotificationCenter } from "./notification-center";
 interface AdminHeaderProps {
   notifications: AdminNotification[];
   user: { name: string; role: string };
+  allowedHrefs?: string[];
   onOpenNav: () => void;
 }
 
@@ -31,20 +32,25 @@ function Breadcrumbs() {
   );
 }
 
-function GlobalSearch() {
+function GlobalSearch({ allowedHrefs }: { allowedHrefs?: string[] }) {
   const router = useRouter();
   const listId = useId();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
+  const searchable = useMemo(
+    () => (allowedHrefs ? ADMIN_NAV.filter((n) => allowedHrefs.includes(n.href)) : ADMIN_NAV),
+    [allowedHrefs],
+  );
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return ADMIN_NAV.filter(
+    return searchable.filter(
       (n) => n.label.toLowerCase().includes(q) || n.keywords.some((k) => k.includes(q)) || n.description.toLowerCase().includes(q),
     );
-  }, [query]);
+  }, [query, searchable]);
 
   useEffect(() => {
     const onPointer = (e: PointerEvent) => !rootRef.current?.contains(e.target as Node) && setOpen(false);
@@ -119,9 +125,25 @@ function GlobalSearch() {
   );
 }
 
-function ProfileMenu({ user }: { user: AdminHeaderProps["user"] }) {
+function ProfileMenu({ user, allowedHrefs }: { user: AdminHeaderProps["user"]; allowedHrefs?: string[] }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  const canSeeSettings = !allowedHrefs || allowedHrefs.includes("/admin/settings");
+
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/staff/logout", { method: "POST" });
+    } finally {
+      setOpen(false);
+      router.replace("/login");
+      router.refresh();
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -159,22 +181,32 @@ function ProfileMenu({ user }: { user: AdminHeaderProps["user"] }) {
             <p className="text-sm font-semibold">{user.name}</p>
             <p className="text-xs text-muted-foreground">{user.role}</p>
           </div>
-          <Link role="menuitem" href="/admin/settings" onClick={() => setOpen(false)} className={cn("flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted")}>
-            <Settings className="size-4" aria-hidden /> Settings
-          </Link>
-          <Link role="menuitem" href="/admin/settings#staff" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted">
-            <UserRound className="size-4" aria-hidden /> Staff & roles
-          </Link>
-          <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-            Sign-in and sign-out are handled by your existing auth layer.
-          </p>
+          {canSeeSettings ? (
+            <>
+              <Link role="menuitem" href="/admin/settings" onClick={() => setOpen(false)} className={cn("flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted")}>
+                <Settings className="size-4" aria-hidden /> Settings
+              </Link>
+              <Link role="menuitem" href="/admin/settings#staff" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted">
+                <UserRound className="size-4" aria-hidden /> Staff & roles
+              </Link>
+            </>
+          ) : null}
+          <button
+            type="button"
+            role="menuitem"
+            disabled={signingOut}
+            onClick={() => void handleSignOut()}
+            className="flex w-full items-center gap-2 border-t border-border px-4 py-2.5 text-left text-sm font-medium text-terracotta-ink hover:bg-terracotta/10 disabled:opacity-60"
+          >
+            <LogOut className="size-4" aria-hidden /> {signingOut ? "Signing out…" : "Sign out"}
+          </button>
         </div>
       ) : null}
     </div>
   );
 }
 
-export function AdminHeader({ notifications, user, onOpenNav }: AdminHeaderProps) {
+export function AdminHeader({ notifications, user, allowedHrefs, onOpenNav }: AdminHeaderProps) {
   return (
     <header className="sticky top-0 z-20 flex min-h-16 items-center gap-3 border-b border-border bg-background/90 px-3 backdrop-blur sm:px-6">
       <button
@@ -187,9 +219,9 @@ export function AdminHeader({ notifications, user, onOpenNav }: AdminHeaderProps
       </button>
       <Breadcrumbs />
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none sm:gap-3">
-        <GlobalSearch />
+        <GlobalSearch allowedHrefs={allowedHrefs} />
         <NotificationCenter notifications={notifications} />
-        <ProfileMenu user={user} />
+        <ProfileMenu user={user} allowedHrefs={allowedHrefs} />
       </div>
     </header>
   );

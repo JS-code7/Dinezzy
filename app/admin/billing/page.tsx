@@ -6,12 +6,13 @@ import { PageHeader, SampleDataNotice } from "@/components/admin/page-header";
 import { demoRestaurant } from "@/lib/data/demo-data";
 import { operationsStore } from "@/lib/data/operations-store";
 import { tableStore } from "@/lib/data/table-store";
+import { guardAdminPage } from "@/lib/staff-guard";
 
 export const metadata = { title: "Billing" };
 
 async function BillingData() {
   await connection();
-  return (
+  return guardAdminPage("billing:read", "Billing", "/admin/billing", () => (
     <BillingPanel
       tables={tableStore.listAdminTables(demoRestaurant.slug)}
       orders={operationsStore.listOrders()}
@@ -29,7 +30,7 @@ async function BillingData() {
         recordPayment: recordPaymentAction,
       }}
     />
-  );
+  ));
 }
 
 export default function AdminBillingPage() {

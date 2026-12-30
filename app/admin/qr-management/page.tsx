@@ -4,17 +4,18 @@ import { PageHeader, SampleDataNotice } from "@/components/admin/page-header";
 import { QrManager } from "@/components/admin/qr-manager";
 import { demoRestaurant } from "@/lib/data/demo-data";
 import { tableStore } from "@/lib/data/table-store";
+import { guardAdminPage } from "@/lib/staff-guard";
 
 export const metadata = { title: "QR Management" };
 
 async function QrData() {
   await connection();
-  return (
+  return guardAdminPage("qr:manage", "QR Management", "/admin/qr-management", () => (
     <QrManager
       initialTables={tableStore.listAdminTables(demoRestaurant.slug)}
       restaurant={{ name: demoRestaurant.name, logoUrl: demoRestaurant.logoUrl }}
     />
-  );
+  ));
 }
 
 export default function AdminQrManagementPage() {

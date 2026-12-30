@@ -16,12 +16,14 @@ export interface SidebarRestaurant {
 
 interface SidebarContentProps {
   restaurant: SidebarRestaurant;
+  allowedHrefs?: string[];
   collapsed?: boolean;
   onNavigate?: () => void;
 }
 
-function SidebarContent({ restaurant, collapsed = false, onNavigate }: SidebarContentProps) {
+function SidebarContent({ restaurant, allowedHrefs, collapsed = false, onNavigate }: SidebarContentProps) {
   const pathname = usePathname();
+  const visibleNav = allowedHrefs ? ADMIN_NAV.filter((item) => allowedHrefs.includes(item.href)) : ADMIN_NAV;
   return (
     <div className="flex h-full flex-col">
       <Link
@@ -46,7 +48,7 @@ function SidebarContent({ restaurant, collapsed = false, onNavigate }: SidebarCo
 
       <nav aria-label="Admin modules" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         <ul className="flex flex-col gap-1">
-          {ADMIN_NAV.map(({ href, label, icon: Icon }) => {
+          {visibleNav.map(({ href, label, icon: Icon }) => {
             const active = isNavActive(pathname, href);
             return (
               <li key={href}>
@@ -92,11 +94,12 @@ function SidebarContent({ restaurant, collapsed = false, onNavigate }: SidebarCo
 
 interface AdminSidebarProps {
   restaurant: SidebarRestaurant;
+  allowedHrefs?: string[];
   collapsed: boolean;
   onToggleCollapsed: () => void;
 }
 
-export function AdminSidebar({ restaurant, collapsed, onToggleCollapsed }: AdminSidebarProps) {
+export function AdminSidebar({ restaurant, allowedHrefs, collapsed, onToggleCollapsed }: AdminSidebarProps) {
   return (
     <aside
       className={cn(
@@ -105,7 +108,7 @@ export function AdminSidebar({ restaurant, collapsed, onToggleCollapsed }: Admin
       )}
     >
       <div className="min-h-0 flex-1">
-        <SidebarContent restaurant={restaurant} collapsed={collapsed} />
+        <SidebarContent restaurant={restaurant} allowedHrefs={allowedHrefs} collapsed={collapsed} />
       </div>
       <button
         type="button"
@@ -127,11 +130,12 @@ export function AdminSidebar({ restaurant, collapsed, onToggleCollapsed }: Admin
 
 interface MobileNavProps {
   restaurant: SidebarRestaurant;
+  allowedHrefs?: string[];
   open: boolean;
   onClose: () => void;
 }
 
-export function MobileNav({ restaurant, open, onClose }: MobileNavProps) {
+export function MobileNav({ restaurant, allowedHrefs, open, onClose }: MobileNavProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -157,7 +161,7 @@ export function MobileNav({ restaurant, open, onClose }: MobileNavProps) {
         >
           <X className="size-5" aria-hidden />
         </button>
-        {open ? <SidebarContent restaurant={restaurant} onNavigate={onClose} /> : null}
+        {open ? <SidebarContent restaurant={restaurant} allowedHrefs={allowedHrefs} onNavigate={onClose} /> : null}
       </div>
     </dialog>
   );

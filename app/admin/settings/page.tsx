@@ -1,7 +1,10 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
 import { PageHeader, SampleDataNotice } from "@/components/admin/page-header";
 import { SettingsWorkspace, type RestaurantSettings } from "@/components/admin/settings-workspace";
 import { sampleStaff } from "@/lib/admin/fixtures/insights";
 import { demoRestaurant } from "@/lib/data/demo-data";
+import { guardAdminPage } from "@/lib/staff-guard";
 
 export const metadata = { title: "Settings" };
 
@@ -21,12 +24,21 @@ const initial: RestaurantSettings = {
   notifications: { newOrder: true, kitchenDelay: true, lowStock: true, paymentPending: true, dailySummary: false },
 };
 
+async function SettingsData() {
+  await connection();
+  return guardAdminPage("settings:read", "Settings", "/admin/settings", () => (
+    <SettingsWorkspace initial={initial} staff={sampleStaff} />
+  ));
+}
+
 export default function AdminSettingsPage() {
   return (
     <>
       <PageHeader title="Settings" description="Restaurant profile, tax, billing, notifications, staff and permissions." />
       <SampleDataNotice>Staff and settings shown here are placeholders. Saving is not connected until you supply handlers.</SampleDataNotice>
-      <SettingsWorkspace initial={initial} staff={sampleStaff} />
+      <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">Loading settings…</p>}>
+        <SettingsData />
+      </Suspense>
     </>
   );
 }

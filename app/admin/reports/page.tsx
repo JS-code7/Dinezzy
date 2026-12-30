@@ -4,12 +4,15 @@ import { PageHeader, SampleDataNotice } from "@/components/admin/page-header";
 import { ReportsWorkspace } from "@/components/admin/reports-workspace";
 import { sampleIngredients } from "@/lib/admin/fixtures/ingredients";
 import { operationsStore } from "@/lib/data/operations-store";
+import { guardAdminPage } from "@/lib/staff-guard";
 
 export const metadata = { title: "Reports" };
 
 async function ReportsData() {
   await connection();
-  return <ReportsWorkspace orders={operationsStore.listOrders()} ingredients={sampleIngredients} />;
+  return guardAdminPage("reports:read", "Reports", "/admin/reports", () => (
+    <ReportsWorkspace orders={operationsStore.listOrders()} ingredients={sampleIngredients} />
+  ));
 }
 
 export default function AdminReportsPage() {

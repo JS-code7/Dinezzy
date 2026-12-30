@@ -4,12 +4,13 @@ import { setTicketItemReadyAction, updateTicketStatusAction } from "@/app/admin/
 import { KitchenBoard } from "@/components/admin/kitchen-board";
 import { PageHeader, SampleDataNotice } from "@/components/admin/page-header";
 import { operationsStore } from "@/lib/data/operations-store";
+import { guardAdminPage } from "@/lib/staff-guard";
 
 export const metadata = { title: "Kitchen Display" };
 
 async function KitchenData() {
   await connection();
-  return (
+  return guardAdminPage("kitchen:read", "Kitchen Display", "/admin/kitchen", () => (
     <KitchenBoard
       initialTickets={operationsStore.listKotTickets()}
       now={new Date().toISOString()}
@@ -19,7 +20,7 @@ async function KitchenData() {
         setItemReady: setTicketItemReadyAction,
       }}
     />
-  );
+  ));
 }
 
 export default function AdminKitchenPage() {

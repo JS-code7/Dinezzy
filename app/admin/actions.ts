@@ -5,13 +5,8 @@ import type { ActionOutcome } from "@/lib/admin/handlers";
 import type { AdminOrderStatus, KotStatus, RecordPaymentInput } from "@/lib/admin/types";
 import { demoRestaurant } from "@/lib/data/demo-data";
 import { operationsStore } from "@/lib/data/operations-store";
-
-function assertStaff(): ActionOutcome | null {
-  if (process.env.VERCEL_ENV === "production") {
-    return { ok: false, message: "Staff sign-in is required to modify live restaurant records." };
-  }
-  return null;
-}
+import { requireStaffAccess } from "@/lib/staff-auth";
+import type { Permission } from "@/services/rbac";
 
 function revalidateAll(orderId?: string) {
   revalidatePath("/admin");
@@ -26,11 +21,17 @@ function revalidateAll(orderId?: string) {
   }
 }
 
+async function authorize(permission: Permission): Promise<{ ok: true; actor: string } | ActionOutcome> {
+  const access = await requireStaffAccess(permission);
+  if (!access.ok) return { ok: false, message: access.message };
+  return { ok: true, actor: `${access.staff.name} (${access.staff.role})` };
+}
+
 export async function updateOrderStatusAction(orderId: string, status: AdminOrderStatus): Promise<ActionOutcome> {
-  const denied = assertStaff();
-  if (denied) return denied;
+  const auth = await authorize("orders:write");
+  if (!("actor" in auth)) return auth;
   try {
-    operationsStore.updateOrderStatus(orderId, status);
+    operationsStore.updateOrderStatus(orderId, status, auth.actor);
     revalidateAll(orderId);
     return { ok: true };
   } catch (err) {
@@ -39,10 +40,10 @@ export async function updateOrderStatusAction(orderId: string, status: AdminOrde
 }
 
 export async function cancelOrderAction(orderId: string, reason: string): Promise<ActionOutcome> {
-  const denied = assertStaff();
-  if (denied) return denied;
+  const auth = await authorize("orders:cancel");
+  if (!("actor" in auth)) return auth;
   try {
-    operationsStore.cancelOrder(orderId, reason);
+    operationsStore.cancelOrder(orderId, reason, auth.actor);
     revalidateAll(orderId);
     return { ok: true };
   } catch (err) {
@@ -51,13 +52,12 @@ export async function cancelOrderAction(orderId: string, reason: string): Promis
 }
 
 export async function updateTicketStatusAction(ticketId: string, status: KotStatus): Promise<ActionOutcome> {
-  const denied = assertStaff();
-  if (denied) return denied;
+  const auth = await authorize("kitchen:write");
+  if (!("actor" in auth)) return auth;
   try {
-    const ticket = operationsStore.updateTicketStatus(ticketId, status);
+    operationsStore.updateTicketStatus(ticketId, status);
     const orderId = ticketId.startsWith("kot_") ? ticketId.slice(4) : undefined;
     revalidateAll(orderId);
-    void ticket;
     return { ok: true };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Could not update kitchen ticket." };
@@ -65,8 +65,8 @@ export async function updateTicketStatusAction(ticketId: string, status: KotStat
 }
 
 export async function setTicketItemReadyAction(ticketId: string, itemId: string, ready: boolean): Promise<ActionOutcome> {
-  const denied = assertStaff();
-  if (denied) return denied;
+  const auth = await authorize("kitchen:write");
+  if (!("actor" in auth)) return auth;
   try {
     operationsStore.setTicketItemReady(ticketId, itemId, ready);
     revalidatePath("/admin/kitchen");
@@ -77,8 +77,8 @@ export async function setTicketItemReadyAction(ticketId: string, itemId: string,
 }
 
 export async function recordPaymentAction(input: RecordPaymentInput): Promise<ActionOutcome> {
-  const denied = assertStaff();
-  if (denied) return denied;
+  const auth = await authorize("payments:record");
+  if (!("actor" in auth)) return auth;
   try {
     operationsStore.recordPayment(input);
     for (const orderId of input.orderIds) revalidateAll(orderId);

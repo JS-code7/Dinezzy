@@ -5,6 +5,7 @@ import { TablesWorkspace } from "@/components/admin/tables-workspace";
 import { demoRestaurant } from "@/lib/data/demo-data";
 import { operationsStore } from "@/lib/data/operations-store";
 import { tableStore } from "@/lib/data/table-store";
+import { guardAdminPage } from "@/lib/staff-guard";
 import {
   closeSessionAction,
   markCleanedAction,
@@ -35,22 +36,23 @@ export default function AdminTablesPage() {
 
 async function TablesData() {
   await connection();
-  const tables = tableStore.listAdminTables(demoRestaurant.slug);
-  const orders = operationsStore.listOrders();
-
-  return (
-    <TablesWorkspace
-      initialTables={tables}
-      orders={orders}
-      now={new Date().toISOString()}
-      actions={{
-        openTable: openTableAction,
-        closeSession: closeSessionAction,
-        markCleaned: markCleanedAction,
-        moveOrder: moveOrderAction,
-        mergeTables: mergeTablesAction,
-        saveTable: saveTableAction,
-      }}
-    />
-  );
+  return guardAdminPage("tables:read", "Tables", "/admin/tables", () => {
+    const tables = tableStore.listAdminTables(demoRestaurant.slug);
+    const orders = operationsStore.listOrders();
+    return (
+      <TablesWorkspace
+        initialTables={tables}
+        orders={orders}
+        now={new Date().toISOString()}
+        actions={{
+          openTable: openTableAction,
+          closeSession: closeSessionAction,
+          markCleaned: markCleanedAction,
+          moveOrder: moveOrderAction,
+          mergeTables: mergeTablesAction,
+          saveTable: saveTableAction,
+        }}
+      />
+    );
+  });
 }
