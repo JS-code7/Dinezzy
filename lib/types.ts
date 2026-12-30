@@ -25,14 +25,48 @@ export interface Restaurant {
   locale: string;
   taxes: TaxRule[];
   acceptedPaymentMethods: PaymentMethod[];
+  /** Largest party the restaurant seats through self-service. Defaults to 12. */
+  maxPartySize?: number;
 }
+
+export type TableSessionSource = "customer-app" | "qr" | "staff";
+export type TableSessionStatus = "active" | "closed" | "merged";
 
 export interface TableSession {
   token: string;
   restaurantSlug: string;
   tableId: string;
   tableLabel: string;
+  guestCount?: number;
+  zone?: string;
+  capacity?: number;
+  status?: TableSessionStatus;
+  source?: TableSessionSource;
+  createdAt?: string;
+  /** QR tokens identify a table; party size may still be missing. */
+  kind?: "session" | "qr" | "legacy";
 }
+
+export type TableShapeKind = "round" | "square" | "booth";
+
+/** Customer-safe view of a table. Never includes guest names, phones or orders. */
+export interface PublicTable {
+  id: string;
+  label: string;
+  capacity: number;
+  zone: string;
+  shape: TableShapeKind;
+  position: { x: number; y: number };
+  available: boolean;
+}
+
+export type CreateTableSessionResult =
+  | { ok: true; session: Required<Pick<TableSession, "token" | "restaurantSlug" | "tableId" | "tableLabel" | "guestCount" | "zone">> }
+  | {
+      ok: false;
+      code: "invalid" | "table-unavailable" | "capacity" | "not-found" | "backend-unavailable" | "unknown";
+      message: string;
+    };
 
 export interface MenuCategory {
   id: string;

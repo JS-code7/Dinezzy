@@ -17,7 +17,9 @@ import type {
   BillAdjustment,
 } from "./types";
 
-type Result = void | Promise<void>;
+export type ActionOutcome = { ok: true } | { ok: false; message: string };
+
+type Result = void | ActionOutcome | Promise<void | ActionOutcome>;
 
 export interface TableActions {
   openTable?: (tableId: string, guests: number) => Result;

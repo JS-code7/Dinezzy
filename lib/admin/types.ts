@@ -31,6 +31,7 @@ export interface AdminTable {
     customerPhone?: string;
     orderIds: string[];
     billAmount: number;
+    source?: "customer-app" | "qr" | "staff";
   };
   reservation?: { name: string; at: string; guests: number };
 }

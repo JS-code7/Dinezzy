@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { cartActions } from "@/lib/cart-store";
 import type { Restaurant, TableSession } from "@/lib/types";
+import { QrPartySize } from "./seating/qr-party-size";
 
 interface RestaurantWelcomeProps {
   restaurant: Restaurant;
@@ -12,7 +13,14 @@ interface RestaurantWelcomeProps {
 }
 
 export function RestaurantWelcome({ restaurant, session }: RestaurantWelcomeProps) {
-  const bind = () => cartActions.bindTable(restaurant.slug, { token: session.token, label: session.tableLabel });
+  const needsParty = session.kind === "qr" && session.status !== "active";
+  const bind = () =>
+    cartActions.bindTable(restaurant.slug, {
+      token: session.token,
+      label: session.tableLabel,
+      guestCount: session.guestCount,
+      zone: session.zone,
+    });
 
   return (
     <main className="relative flex min-h-dvh flex-col overflow-hidden bg-background md:flex-row">
@@ -57,9 +65,22 @@ export function RestaurantWelcome({ restaurant, session }: RestaurantWelcomeProp
             <span className="flex flex-col text-left">
               <span className="text-xs uppercase tracking-widest text-muted-foreground">You&apos;re seated at</span>
               <span className="font-medium text-foreground">Table {session.tableLabel}</span>
+              {(session.guestCount || session.zone) && (
+                <span className="text-sm text-muted-foreground">
+                  {[
+                    session.guestCount ? `Party size: ${session.guestCount} ${session.guestCount === 1 ? "guest" : "guests"}` : null,
+                    session.zone ? `${session.zone} seating` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              )}
             </span>
           </div>
 
+          {needsParty ? (
+            <QrPartySize qrToken={session.token} tableLabel={session.tableLabel} capacity={session.capacity ?? restaurant.maxPartySize ?? 12} />
+          ) : (
           <Link
             href={`/r/${restaurant.slug}/menu`}
             onClick={bind}
@@ -68,6 +89,7 @@ export function RestaurantWelcome({ restaurant, session }: RestaurantWelcomeProp
             Explore menu
             <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" aria-hidden />
           </Link>
+          )}
 
           <p className="text-sm text-muted-foreground">No app to install. Order right from this page.</p>
         </div>

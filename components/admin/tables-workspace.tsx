@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRightLeft, BrushCleaning, DoorClosed, DoorOpen, Eye, Merge, Pencil, Plus, QrCode, ReceiptText, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SAMPLE_NOW } from "@/lib/admin/fixtures/operations";
 import { TABLE_STATUS, formatDuration, formatDateTime, minutesBetween } from "@/lib/admin/format";
@@ -36,7 +37,13 @@ type Dialog =
 
 export function TablesWorkspace({ initialTables, orders, now = SAMPLE_NOW, actions = {} }: TablesWorkspaceProps) {
   const { notify } = useToast();
+  const router = useRouter();
   const [tables, setTables] = useState(initialTables);
+  const [syncedFrom, setSyncedFrom] = useState(initialTables);
+  if (syncedFrom !== initialTables) {
+    setSyncedFrom(initialTables);
+    setTables(initialTables);
+  }
   const [selectedId, setSelectedId] = useState<string | null>(initialTables[1]?.id ?? null);
   const [view, setView] = useState<"plan" | "list">("plan");
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -44,31 +51,42 @@ export function TablesWorkspace({ initialTables, orders, now = SAMPLE_NOW, actio
   const selected = tables.find((t) => t.id === selectedId) ?? null;
   const patch = (id: string, change: Partial<AdminTable> | ((t: AdminTable) => Partial<AdminTable>)) =>
     setTables((list) => list.map((t) => (t.id === id ? { ...t, ...(typeof change === "function" ? change(t) : change) } : t)));
-  const saved = () => notify(UNSAVED_NOTICE);
+
+  /** Applies the optimistic change, then confirms with the server and resyncs either way. */
+  const commit = (call: (() => ReturnType<NonNullable<TableActions["openTable"]>>) | undefined, success: string) => {
+    if (!call) {
+      notify(UNSAVED_NOTICE);
+      return;
+    }
+    void Promise.resolve(call())
+      .then((outcome) => {
+        if (outcome && !outcome.ok) notify(outcome.message);
+        else notify(success);
+      })
+      .catch(() => notify("Couldn't reach the server. Changes were not saved."))
+      .finally(() => router.refresh());
+  };
 
   const openTable = (t: AdminTable, guests: number) => {
     patch(t.id, { status: "occupied", reservation: undefined, session: { startedAt: now, guests, orderIds: [], billAmount: 0 } });
-    void actions.openTable?.(t.id, guests);
-    saved();
+    commit(actions.openTable && (() => actions.openTable!(t.id, guests)), `Table ${t.label} opened.`);
   };
 
   const closeSession = (t: AdminTable) => {
     patch(t.id, { status: "needs-cleaning", session: undefined });
-    void actions.closeSession?.(t.id);
-    saved();
+    commit(actions.closeSession && (() => actions.closeSession!(t.id)), `Table ${t.label} closed.`);
   };
 
   const markCleaned = (t: AdminTable) => {
     patch(t.id, { status: "available" });
-    void actions.markCleaned?.(t.id);
-    saved();
+    commit(actions.markCleaned && (() => actions.markCleaned!(t.id)), `Table ${t.label} is ready.`);
   };
 
   const moveOrMerge = (mode: "move" | "merge", source: AdminTable, target: AdminTable) => {
     if (!source.session) return;
     if (mode === "move") {
       patch(target.id, { status: "occupied", reservation: undefined, session: source.session });
-      void actions.moveOrder?.(source.id, target.id);
+      commit(actions.moveOrder && (() => actions.moveOrder!(source.id, target.id)), `Moved to table ${target.label}.`);
     } else {
       const base = target.session;
       patch(target.id, {
@@ -80,11 +98,10 @@ export function TablesWorkspace({ initialTables, orders, now = SAMPLE_NOW, actio
           billAmount: (base?.billAmount ?? 0) + source.session.billAmount,
         },
       });
-      void actions.mergeTables?.(source.id, target.id);
+      commit(actions.mergeTables && (() => actions.mergeTables!(source.id, target.id)), `Merged into table ${target.label}.`);
     }
     patch(source.id, { status: "needs-cleaning", session: undefined });
     setSelectedId(target.id);
-    saved();
   };
 
   const saveTable = (input: TableInput) => {
@@ -109,8 +126,7 @@ export function TablesWorkspace({ initialTables, orders, now = SAMPLE_NOW, actio
       ]);
       setSelectedId(id);
     }
-    void actions.saveTable?.(input);
-    saved();
+    commit(actions.saveTable && (() => actions.saveTable!(input)), `Table ${input.label} saved.`);
   };
 
   const counts = {

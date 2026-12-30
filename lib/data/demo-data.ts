@@ -21,6 +21,7 @@ export const demoRestaurant: Restaurant = {
     { id: "sgst", label: "SGST", ratePercent: 2.5 },
   ],
   acceptedPaymentMethods: ["pay-at-counter", "cash", "upi"],
+  maxPartySize: 12,
 };
 
 export const demoTableSessions: TableSession[] = [

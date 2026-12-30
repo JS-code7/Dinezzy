@@ -1,7 +1,8 @@
 import "server-only";
 
 import type { Dish, Menu, Order, Restaurant, TableSession } from "../types";
-import { demoMenu, demoRestaurant, demoTableSessions, sampleOrder } from "./demo-data";
+import { demoMenu, demoRestaurant, sampleOrder } from "./demo-data";
+import { tableStore } from "./table-store";
 
 /**
  * Single seam between the customer UI and the restaurant backend.
@@ -28,7 +29,7 @@ export class OrderingUnavailableError extends Error {
 
 const demoRepository: CustomerRepository = {
   async getTableSession(token) {
-    return demoTableSessions.find((s) => s.token === token) ?? null;
+    return tableStore.resolve(token)?.session ?? null;
   },
   async getRestaurant(slug) {
     return slug === demoRestaurant.slug ? demoRestaurant : null;

@@ -49,7 +49,9 @@ export function RestaurantHeader({
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-serif text-lg leading-tight text-foreground">{title ?? restaurant.name}</span>
           <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-            {table ? `Table ${table.label}` : "No table linked"}
+            {table
+              ? `Table ${table.label}${table.guestCount ? ` · ${table.guestCount} ${table.guestCount === 1 ? "guest" : "guests"}` : ""}`
+              : "No table linked"}
           </span>
         </div>
         {onSearchClick && (

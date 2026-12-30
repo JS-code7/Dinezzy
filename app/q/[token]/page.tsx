@@ -19,6 +19,16 @@ async function Welcome({ params }: { params: Promise<{ token: string }> }) {
       </main>
     );
   }
+  if (session.kind === "session" && session.status !== "active") {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md items-center px-5">
+        <ErrorState
+          title="This table session has ended"
+          description="Your visit has been closed by our staff. Start a new visit from the home page or ask a member of staff for help."
+        />
+      </main>
+    );
+  }
   const restaurant = await repository.getRestaurant(session.restaurantSlug);
   if (!restaurant) notFound();
   return <RestaurantWelcome restaurant={restaurant} session={session} />;

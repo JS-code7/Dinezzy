@@ -58,7 +58,7 @@ export function CheckoutForm({ restaurant }: { restaurant: Restaurant }) {
     return (
       <ErrorState
         title="We don't know your table yet"
-        description="Scan the QR code on your table so the kitchen knows where to bring your food."
+        description="Choose a table from the home page or scan the QR code on your table so the kitchen knows where to bring your food."
       />
     );
   }
@@ -115,7 +115,10 @@ export function CheckoutForm({ restaurant }: { restaurant: Restaurant }) {
       <aside className="flex flex-col gap-4 rounded-xl bg-card p-5 ring-1 ring-border md:sticky md:top-24">
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-2xl">Order summary</h2>
-          <span className="text-sm text-muted-foreground">Table {table.label}</span>
+          <span className="text-right text-sm text-muted-foreground">
+            Table {table.label}
+            {table.guestCount ? ` · ${table.guestCount} ${table.guestCount === 1 ? "guest" : "guests"}` : ""}
+          </span>
         </div>
         <ul className="flex flex-col gap-3 text-sm">
           {lines.map((l) => (

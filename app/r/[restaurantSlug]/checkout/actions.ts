@@ -43,6 +43,13 @@ export async function placeOrder(raw: unknown): Promise<PlaceOrderResult> {
   if (!session || session.restaurantSlug !== input.restaurantSlug || !restaurant || !menu) {
     return fail("This table link is no longer valid. Please scan the QR code on your table again.");
   }
+  if (session.status !== "active") {
+    return fail(
+      session.status === "closed"
+        ? "This table session has been closed by our staff. Please ask them to reopen it before ordering."
+        : "Please confirm your party size on the welcome screen before ordering.",
+    );
+  }
   const paymentMethod = input.paymentMethod as PaymentMethod;
   if (!restaurant.acceptedPaymentMethods.includes(paymentMethod)) return fail("That payment method isn't accepted here.");
 

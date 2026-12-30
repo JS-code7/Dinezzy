@@ -7,9 +7,16 @@ import type { CartLine, CustomizationSelection } from "./types";
  * Per-tab table session and cart. Stored in sessionStorage because it is
  * ephemeral: it belongs to one sitting at one table, not to an account.
  */
+export interface BoundTable {
+  token: string;
+  label: string;
+  guestCount?: number;
+  zone?: string;
+}
+
 interface SessionState {
   restaurantSlug: string | null;
-  table: { token: string; label: string } | null;
+  table: BoundTable | null;
   lines: CartLine[];
   favourites: string[];
 }
@@ -70,7 +77,7 @@ function quantityForDish(lines: CartLine[], dishId: string, exceptLineId?: strin
 }
 
 export const cartActions = {
-  bindTable(restaurantSlug: string, table: { token: string; label: string }) {
+  bindTable(restaurantSlug: string, table: BoundTable) {
     load();
     const sameRestaurant = state.restaurantSlug === restaurantSlug;
     commit({
