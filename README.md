@@ -246,6 +246,19 @@ Once migrations and `.env.local` are configured, set `MENU_DATA_SOURCE=backend` 
 
 ---
 
+## Companion Tools (`tools/`)
+
+Real standalone restaurant utilities alongside the Next.js/TypeScript core:
+
+| Tool | Language | Purpose | Quick Test |
+|---|---|---|---|
+| [`tools/ai-forecasting/`](tools/ai-forecasting/) | **Python** | EWMA + clamped-trend inventory demand forecasting & Supabase REST analytics | `python -m unittest discover -s tools/ai-forecasting -v` |
+| [`tools/realtime-monitor/`](tools/realtime-monitor/) | **Go** | `/api/health` latency probe (`min`/`avg`/`p50`/`max`) & live Supabase KOT queue monitor | `go test -v ./...` |
+| [`tools/pos-printer-bridge/`](tools/pos-printer-bridge/) | **C#** | Windows/cross-platform ESC/POS thermal receipt & KOT printer bridge (`TCP:9100`) | `dotnet run -- --mode kot` |
+| [`tools/billing-core/`](tools/billing-core/) | **C / C++** | Integer-paise CGST/SGST/discount billing library & CLI with FNV-1a checksum | `make test` |
+
+---
+
 ## Additional Documentation
 
 - [System Architecture](docs/SYSTEM_ARCHITECTURE.md)
