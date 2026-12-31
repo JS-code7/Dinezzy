@@ -6,7 +6,8 @@
 - **Live Web App (Vercel):** https://v0-dinezzy.vercel.app/
 - **Staff / Admin Sign In:** https://v0-dinezzy.vercel.app/login *(protected — redirects unauthenticated users from `/admin`)*
 - **Download Android APK (v2.1.0):** https://v0-dinezzy.vercel.app/downloads/dinezzy-app-v2.1.apk
-- **GitHub Repository:** https://github.com/MehtaRiya1/dinezzy
+- **GitHub Repository:** https://github.com/JS-code7/Dinezzy
+- **Supabase Project (`ap-south-1` Mumbai):** https://supabase.com/dashboard/project/eabuffbyrrurrtclgxuw *(API: `https://eabuffbyrrurrtclgxuw.supabase.co`)*
 
 ---
 
@@ -139,6 +140,7 @@ supabase/
   seed*.sql, verify_garden_table.sql
 tests/unit/                       # 6 Vitest suites (23 passing tests)
 public/downloads/                 # Prebuilt signed Android APK (v2.1.0)
+android/                          # Native Android APK wrapper source (no keystores)
 docs/                             # Architecture, DB schema, API & setup docs
 proxy.ts                          # Next.js 16 edge redirect guard for /admin/*
 ```
@@ -209,7 +211,8 @@ Apply the SQL migrations in order inside your Supabase SQL Editor or CLI:
 3. `supabase/migrations/20261229000003_model_asset_metadata.sql` — 3D/AR calibration metadata (`is_3d_enabled`, `physical_width_m`, `asset_version`)
 4. `supabase/migrations/20261230000000_table_sessions.sql` — Row-locked `allocate_table` RPC for walk-in/QR seating
 5. `supabase/migrations/20261230000001_ingredient_consumption_summaries.sql` — Forecasting & consumption summaries
-6. Optionally run `supabase/seed_garden_table_demo.sql` (**The Garden Table** idempotent demo dataset) and verify with `supabase/verify_garden_table.sql`.
+6. `supabase/migrations/20261230000002_dinezzy_live_sync.sql` — Live cross-device `dinezzy_live_orders`, `dinezzy_live_order_issues`, `dinezzy_live_invoices`, `dinezzy_live_counters`, `dinezzy_next_seq`, and Realtime publication (already applied to `eabuffbyrrurrtclgxuw`)
+7. Optionally run `supabase/seed_garden_table_demo.sql` (**The Garden Table** idempotent demo dataset) and verify with `supabase/verify_garden_table.sql`.
 
 Once migrations and `.env.local` are configured, set `MENU_DATA_SOURCE=backend` and redeploy.
 
