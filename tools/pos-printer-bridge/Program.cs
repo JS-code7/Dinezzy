@@ -17,6 +17,7 @@ internal static class Program
         {
             switch (args[i])
             {
+                case "--self-test": return PrinterSelfTests.RunAll();
                 case "--mode" when i + 1 < args.Length: mode = args[++i].ToLowerInvariant(); break;
                 case "--input" when i + 1 < args.Length: inputPath = args[++i]; break;
                 case "--out" when i + 1 < args.Length: outputPath = args[++i]; break;

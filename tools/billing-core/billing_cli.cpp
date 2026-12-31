@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "gst_billing.h"
+#include "order_reconciler.hpp"
 
 namespace {
 
@@ -54,7 +55,18 @@ int run_self_tests() {
     tampered.grand_total_paise -= 100;
     assert(invoice_checksum(&tampered) != t1.checksum_fnv1a);
 
-    std::cout << "PASS: all 5 C/C++ GST billing self-tests passed.\n";
+    // 6. Batch reconciliation detects matched & mismatched invoices
+    std::vector<dinezzy::InvoiceRow> batch = {
+        {"INV-1", "T-01", 88200, 0, 500, 0, {{36000, 1}, {48000, 1}}},
+        {"INV-2", "T-02", 99999, 0, 500, 0, {{36000, 1}}},
+    };
+    auto rec = dinezzy::reconcile_invoices(batch);
+    assert(rec.total_invoices == 2);
+    assert(rec.matched_invoices == 1);
+    assert(rec.mismatched_invoices == 1);
+    assert(rec.discrepancies.size() == 1);
+
+    std::cout << "PASS: all 6 C/C++ GST billing & reconciliation self-tests passed.\n";
     return 0;
 }
 
@@ -63,6 +75,21 @@ int run_self_tests() {
 int main(int argc, char **argv) {
     if (argc >= 2 && std::string(argv[1]) == "--self-test") {
         return run_self_tests();
+    }
+    if (argc >= 3 && std::string(argv[1]) == "--csv") {
+        auto rows = dinezzy::load_invoices_csv(argv[2]);
+        auto rec = dinezzy::reconcile_invoices(rows);
+        std::cout << "Reconciled " << rec.total_invoices << " invoices: "
+                  << rec.matched_invoices << " matched, "
+                  << rec.mismatched_invoices << " mismatched\n"
+                  << "Subtotal: " << format_inr(rec.total_subtotal_paise) << "\n"
+                  << "Discount: -" << format_inr(rec.total_discount_paise) << "\n"
+                  << "Tax:      " << format_inr(rec.total_tax_paise) << "\n"
+                  << "Total:    " << format_inr(rec.total_grand_paise) << "\n";
+        for (const auto &d : rec.discrepancies) {
+            std::cerr << "DISCREPANCY: " << d << "\n";
+        }
+        return rec.mismatched_invoices == 0 ? 0 : 1;
     }
 
     int32_t gst_bps = 500;

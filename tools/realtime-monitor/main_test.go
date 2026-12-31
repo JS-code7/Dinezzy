@@ -78,3 +78,21 @@ func TestProbeHealthAndFetchQueue(t *testing.T) {
 		t.Fatalf("unexpected queue summary: %+v", q)
 	}
 }
+
+func TestEvaluateAlertsAndPrometheusMetrics(t *testing.T) {
+	stats := LatencyStats{Samples: 3, MinMs: 500, AvgMs: 950, P50Ms: 900, MaxMs: 1400}
+	queue := &QueueSummary{
+		Total:       15,
+		OpenKitchen: 14,
+		ByStatus:    map[string]int{"new": 6, "preparing": 8},
+		RevenueINR:  4520.50,
+	}
+	alerts := EvaluateAlerts(stats, queue, DefaultAlertPolicy())
+	if len(alerts) != 3 {
+		t.Fatalf("expected 3 alerts, got %d: %+v", len(alerts), alerts)
+	}
+	prom := FormatPrometheusMetrics(stats, queue, true)
+	if len(prom) < 100 {
+		t.Fatalf("unexpected empty prometheus output: %q", prom)
+	}
+}
